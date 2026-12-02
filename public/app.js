@@ -95,6 +95,24 @@ function clean(html) {
     const txt = p.textContent.trim();
     if (p.querySelector('.dap_copyright') || (/^©/.test(txt) && txt.length < 160)) p.classList.add('credit');
   });
+  // A snippet that is nothing but one expression (e.g. an answer choice like 35/16) gets full-size fractions.
+  const only = t.content.querySelectorAll('math');
+  if (only.length === 1 && !t.content.textContent.replace(only[0].textContent, '').trim()) only[0].setAttribute('displaystyle', 'true');
+  // Keep punctuation glued to inline math so "350." never wraps the period onto its own line
+  // (same for an opening bracket right before the math).
+  t.content.querySelectorAll('math').forEach((m) => {
+    if (m.getAttribute('display') === 'block' || m.parentElement?.classList.contains('nobr')) return;
+    const nx = m.nextSibling, pv = m.previousSibling;
+    const after = nx?.nodeType === Node.TEXT_NODE ? nx.textContent.match(/^[.,;:!?%)\]’”"']+/) : null;
+    const before = pv?.nodeType === Node.TEXT_NODE ? pv.textContent.match(/[(\[$“‘"']+$/) : null;
+    if (!after && !before) return;
+    const span = document.createElement('span');
+    span.className = 'nobr';
+    m.before(span);
+    if (before) { pv.textContent = pv.textContent.slice(0, -before[0].length); span.append(before[0]); }
+    span.append(m);
+    if (after) { nx.textContent = nx.textContent.slice(after[0].length); span.append(after[0]); }
+  });
   return t.innerHTML;
 }
 // College Board explanations often end with empty paragraphs (<p>&nbsp;</p>), stray <br>s and

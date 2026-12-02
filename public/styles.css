@@ -896,3 +896,4 @@ kbd {
 .rich p.credit { margin-top: -.25em; font-size: 13px; line-height: 1.4; color: var(--muted); letter-spacing: 0; }
 .rich p.credit .dap_copyright { font-size: inherit; }
 .qid { font-family: var(--font); font-size: 12px; letter-spacing: 0; }
+.nobr { white-space: nowrap; }
