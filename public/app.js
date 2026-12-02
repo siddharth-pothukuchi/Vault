@@ -95,6 +95,18 @@ function clean(html) {
     const txt = p.textContent.trim();
     if (p.querySelector('.dap_copyright') || (/^©/.test(txt) && txt.length < 160)) p.classList.add('credit');
   });
+  // Plain numbers wrapped in MathML ("57", "9,025", "−3.5", "40%") render in the math font, which runs
+  // visibly smaller than the text font. Set them as ordinary text so they match the sentence.
+  t.content.querySelectorAll('math').forEach((m) => {
+    if (m.getAttribute('display') === 'block') return;
+    if (m.querySelector('mi, mfrac, msup, msub, msubsup, msqrt, mroot, mover, munder, mtable, mtext, mspace')) return;
+    const txt = m.textContent.replace(/\s+/g, '');
+    if (!/^[−-]?\d[\d,]*(?:\.\d+)?%?$/.test(txt)) return;
+    const s = document.createElement('span');
+    s.className = 'num';
+    s.textContent = txt.replace(/^-/, '−');
+    m.replaceWith(s);
+  });
   // A snippet that is nothing but one expression (e.g. an answer choice like 35/16) gets full-size fractions.
   const only = t.content.querySelectorAll('math');
   if (only.length === 1 && !t.content.textContent.replace(only[0].textContent, '').trim()) only[0].setAttribute('displaystyle', 'true');
