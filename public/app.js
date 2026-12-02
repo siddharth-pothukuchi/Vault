@@ -91,6 +91,9 @@ function clean(html) {
   t.content.querySelectorAll('p').forEach((p) => {
     const m = p.querySelectorAll('math');
     if (m.length === 1 && /center/.test(p.getAttribute('style') || '') && !p.textContent.replace(m[0].textContent, '').trim()) m[0].setAttribute('display', 'block');
+    // source credit under a passage ("©2018 by …"): mark it so it can be set small and quiet
+    const txt = p.textContent.trim();
+    if (p.querySelector('.dap_copyright') || (/^©/.test(txt) && txt.length < 160)) p.classList.add('credit');
   });
   return t.innerHTML;
 }
@@ -304,7 +307,25 @@ function renderHome() {
     </div></div>
     <main class="home">${S.bank ? homeBody() : S.bankErr ? homeError() : homeSkeleton()}</main>`;
   window.scrollTo(0, scrollY);
+  for (const row of app.querySelectorAll('.skills')) {
+    row.addEventListener('scroll', () => syncRow(row), { passive: true });
+    syncRow(row);
+  }
 }
+
+/* show the ‹ › paddles only on rows that overflow, and dim the one at an end */
+function syncRow(row) {
+  const dom = row.closest('.domain');
+  const prev = dom?.querySelector('[data-act="row-prev"]');
+  if (!prev) return; // loading skeleton: no paddles
+  const max = row.scrollWidth - row.clientWidth;
+  dom.classList.toggle('scrolls', max > 2);
+  prev.disabled = row.scrollLeft <= 2;
+  dom.querySelector('[data-act="row-next"]').disabled = row.scrollLeft >= max - 2;
+}
+window.addEventListener('resize', () => {
+  if (S.view === 'home') app.querySelectorAll('.skills').forEach(syncRow);
+});
 
 function homeError() {
   return `<section class="hero">
@@ -314,9 +335,22 @@ function homeError() {
 }
 
 function homeSkeleton() {
-  const blk = (h, w = '100%') => `<div class="skeleton" style="height:${h}px;width:${w}"></div>`;
-  return `<section class="hero"><div class="sk-stack">${blk(60, '58%')}${blk(60, '72%')}${blk(40, '220px')}${blk(18, '50%')}</div></section>
-    <section class="band"><div class="band-in"><div class="tiles">${blk(260)}${blk(260)}</div></div></section>
+  // mirrors the real layout piece for piece, so nothing jumps when the bank arrives
+  const bar = (w, h, extra = '') => `<span class="skeleton" style="width:${w};height:${h}px;${extra}"></span>`;
+  const row = (n) => `<div class="domain">
+      <div class="domain-head">${bar('220px', 26)}${bar('90px', 14)}</div>
+      <div class="skills">${'<span class="skill skeleton"></span>'.repeat(n)}</div>
+    </div>`;
+  return `<section class="hero" aria-busy="true">
+      <div class="sk-stack">${bar('min(520px, 80%)', 52)}${bar('min(640px, 92%)', 52)}</div>
+      <div class="hero-cta">${bar('258px', 42, 'border-radius:980px')}${bar('150px', 42, 'border-radius:980px')}</div>
+      <div class="sk-stack sk-sub">${bar('min(540px, 90%)', 18)}${bar('min(420px, 70%)', 18)}</div>
+    </section>
+    <section class="filters">${[0, 1, 2, 3].map(() => `<div class="setting"><div class="s-text sk-col">${bar('120px', 17)}${bar('200px', 13)}</div>${bar('230px', 30, 'border-radius:9px')}</div>`).join('')}</section>
+    <section class="band"><div class="band-in">
+      <div class="band-head sk-col sk-center">${bar('56px', 56, 'border-radius:13px')}${bar('min(420px, 80%)', 56)}${bar('260px', 22)}</div>
+      <div class="tiles">${row(3)}${row(3)}</div>
+    </div></section>
     <p class="foot-note">Loading the official College Board question bank…</p>`;
 }
 
@@ -350,18 +384,18 @@ function homeBody() {
         <button class="btn primary" data-start="mixed:math">Mixed Math</button>
       </div>
       <p class="hero-sub">${all.length.toLocaleString()} real College Board questions, sorted by the exact skills the test measures. Full explanations and the built‑in Desmos calculator included.</p>
-      <div class="hero-links">
+      ${cont || mistakes || flagged ? `<div class="hero-links">
         ${cont}
-        <button class="link" data-start="mistakes" ${mistakes ? '' : 'disabled'}>Review mistakes${mistakes ? ` (${mistakes})` : ''}</button>
-        <button class="link" data-start="flagged" ${flagged ? '' : 'disabled'}>Flagged${flagged ? ` (${flagged})` : ''}</button>
-      </div>
+        ${mistakes ? `<button class="link" data-start="mistakes">Review ${mistakes} ${mistakes === 1 ? 'mistake' : 'mistakes'}</button>` : ''}
+        ${flagged ? `<button class="link" data-start="flagged">${flagged} flagged</button>` : ''}
+      </div>` : ''}
 
-      <div class="stats">
-        <div class="stat"><div class="value">${ov.done.toLocaleString()}</div><div class="label">of ${ov.total.toLocaleString()} answered</div></div>
-        <div class="stat"><div class="value">${ov.acc == null ? '—' : pct(ov.acc)}</div><div class="label">Accuracy</div></div>
-        <div class="stat"><div class="value">${streak()}</div><div class="label">Day streak</div></div>
+      ${ov.done ? `<div class="stats">
+        <div class="stat"><div class="value">${ov.done.toLocaleString()}</div><div class="label">Questions answered</div></div>
+        <div class="stat"><div class="value">${pct(ov.acc)}</div><div class="label">Accuracy</div></div>
+        <div class="stat"><div class="value">${streak()}</div><div class="label">${streak() === 1 ? 'Day' : 'Days'} in a row</div></div>
         <div class="stat"><div class="value">${today}</div><div class="label">Answered today</div></div>
-      </div>
+      </div>` : ''}
     </section>
 
     <section class="filters" id="settings">
@@ -422,17 +456,26 @@ function domainHTML(sec, d) {
   return `<div class="domain">
     <div class="domain-head">
       <h3 class="name">${esc(d.name)}</h3>
-      <span class="count">${st.done} of ${st.total} done</span>
+      <span class="count">${st.done ? `${st.done.toLocaleString()} of ${st.total.toLocaleString()} done` : `${st.total.toLocaleString()} questions`}</span>
       <button class="link" data-start="domain:${sec}:${d.cd}">Practice all</button>
+      <span class="paddles">
+        <button class="paddle" data-act="row-prev" aria-label="Scroll left">${icon('back', 16)}</button>
+        <button class="paddle" data-act="row-next" aria-label="Scroll right">${icon('next', 16)}</button>
+      </span>
     </div>
     <div class="skills">${d.skills.map((s) => {
       const x = statFor(s.qs);
       const cls = x.acc == null ? '' : x.acc >= 0.8 ? 'good' : x.acc >= 0.6 ? 'mid' : 'low';
+      const by = { E: 0, M: 0, H: 0 };
+      for (const q of s.qs) if (by[q.diff] != null) by[q.diff]++;
       return `<button class="skill" data-start="skill:${sec}:${s.cd}" title="${esc(s.name)}">
         <span class="n">${esc(s.name)}</span>
         <span class="foot">
-          <span class="meta"><span>${x.done} of ${x.total}</span>${x.acc != null ? `<span class="acc ${cls}">${pct(x.acc)}</span>` : ''}</span>
-          <span class="bar"><i class="ok" style="width:${(x.ok / x.total) * 100}%"></i><i class="bad" style="width:${((x.done - x.ok) / x.total) * 100}%"></i></span>
+          <span class="meta">
+            <span>${x.done ? `${x.done} of ${x.total} done` : `${x.total} questions`}${x.acc != null ? ` · <b class="acc ${cls}">${pct(x.acc)}</b>` : ''}</span>
+            <span class="diffs" title="Easy · Medium · Hard">${['E', 'M', 'H'].map((k) => `<span><i class="dot ${k}"></i>${by[k]}</span>`).join('')}</span>
+          </span>
+          ${x.done ? `<span class="bar"><i class="ok" style="width:${(x.ok / x.total) * 100}%"></i><i class="bad" style="width:${((x.done - x.ok) / x.total) * 100}%"></i></span>` : ''}
         </span>
       </button>`;
     }).join('')}</div>
@@ -610,6 +653,7 @@ function updateFooter() {
 async function showQuestion(i) {
   const ss = store.session;
   ss.i = i;
+  $("#practice")?.classList.remove("on-summary");
   save();
   const meta = ss.qs[i];
   const token = ++S.token;
@@ -879,6 +923,17 @@ function formatRationale(html) {
     });
     tn.replaceWith(frag);
   }
+  // College Board often runs "Choice B is incorrect… Choice D is incorrect…" together; give each its own paragraph
+  for (const s of t.content.querySelectorAll('strong.lead, strong.lead-x')) {
+    const p = s.parentElement;
+    if (!p || p.tagName !== 'P') continue;
+    let before = false;
+    for (let n = s.previousSibling; n; n = n.previousSibling) if (n.textContent.trim()) { before = true; break; }
+    if (!before) continue;
+    const np = document.createElement('p');
+    for (let n = s; n; ) { const nx = n.nextSibling; np.appendChild(n); n = nx; }
+    p.after(np);
+  }
   return t.innerHTML;
 }
 
@@ -936,25 +991,29 @@ function renderSummary() {
   S.token++;
   S.navOpen = false;
   $('#practice').classList.remove('calc-open');
+  $('#practice').classList.add('on-summary');
   const res = Object.values(ss.results).filter((r) => r.ok != null);
   const right = res.filter((r) => r.ok).length;
   const missed = ss.qs.filter((q) => ss.results[q.id]?.ok === false);
   const avg = res.length ? res.reduce((s, r) => s + (r.t || 0), 0) / res.length : 0;
   $('#qwrap').className = 'qwrap';
+  const acc = res.length ? right / res.length : null;
+  const head = acc == null ? 'Set finished.' : acc >= 0.9 ? 'Outstanding.' : acc >= 0.7 ? 'Nice work.' : 'Set complete.';
   $('#qwrap').innerHTML = `<div class="pane-scroll" style="flex:1"><div class="summary">
-    <div class="eyebrow" style="margin-top:20px">Set complete · ${esc(ss.title)}</div>
-    <div class="big">${right}/${res.length}</div>
-    <div style="color:var(--muted)">${res.length ? `${pct(right / res.length)} accuracy` : 'No questions answered'}</div>
+    <p class="sum-eyebrow">${esc(ss.title)}</p>
+    <h1>${head}</h1>
+    <div class="big">${right}<span> of ${res.length}</span></div>
+    <p class="sum-sub">${acc == null ? 'You didn’t answer any questions in this set.' : `${pct(acc)} correct`}</p>
     <div class="row">
-      <div class="stat"><div class="label">Answered</div><div class="value">${res.length}<small>/ ${ss.qs.length}</small></div></div>
-      <div class="stat"><div class="label">Missed</div><div class="value">${missed.length}</div></div>
-      <div class="stat"><div class="label">Avg time</div><div class="value">${fmtTime(avg)}</div></div>
+      <div class="stat"><div class="value">${res.length}<small> / ${ss.qs.length}</small></div><div class="label">Answered</div></div>
+      <div class="stat"><div class="value">${missed.length}</div><div class="label">Missed</div></div>
+      <div class="stat"><div class="value">${fmtTime(avg)}</div><div class="label">Average time</div></div>
     </div>
-    <div class="actions">
-      ${missed.length ? `<button class="btn primary" data-act="review-missed">${icon('retry', 15)} Retry ${missed.length} missed</button>` : ''}
-      <button class="btn" data-act="restart">${icon('shuffle', 15)} Practice again</button>
-      <button class="btn ghost" data-act="home">${icon('home', 15)} Dashboard</button>
+    <div class="hero-cta">
+      ${missed.length ? `<button class="btn primary" data-act="review-missed">Retry ${missed.length} missed</button>` : ''}
+      <button class="btn ${missed.length ? '' : 'primary'}" data-act="restart">Practice again</button>
     </div>
+    <div class="hero-links"><button class="link" data-act="home">Back to dashboard</button></div>
   </div></div>`;
   updateFooter();
   $('#navToggle').innerHTML = `Summary <span class="chev">${icon('chevUp', 16)}</span>`;
@@ -1173,6 +1232,11 @@ app.addEventListener('click', (e) => {
     save();
     if (k === 'active' && S.raw) applyBank();
     return renderHome();
+  }
+  if (d.act === 'row-prev' || d.act === 'row-next') {
+    const row = t.closest('.domain').querySelector('.skills');
+    row.scrollBy({ left: (d.act === 'row-next' ? 1 : -1) * Math.max(row.clientWidth * 0.8, 280), behavior: 'smooth' });
+    return;
   }
   if (d.act && d.act.startsWith('jump:')) {
     const el = document.getElementById(d.act.slice(5));
