@@ -280,14 +280,14 @@ window.addEventListener('hashchange', route);
 function renderHome() {
   if (S.view === 'practice') teardownPractice();
   S.view = 'home';
-  document.title = 'vault';
+  document.title = 'Vault';
   const st = store.settings;
   const scrollY = window.scrollY;
   const ss = store.session;
   const cont = ss && ss.i < ss.qs.length;
   app.innerHTML = `
     <header class="gnav"><div class="gnav-in">
-      <div class="brand"><span class="brand-mark" aria-hidden="true">v</span><span class="brand-name">vault</span></div>
+      <div class="brand"><span class="brand-mark" aria-hidden="true">V</span><span class="brand-name">Vault</span></div>
       <nav class="gnav-links" role="tablist" aria-label="Exam">
         ${Object.entries(EXAMS).map(([id, n]) => `<button data-exam="${id}" class="${st.exam === id ? 'on' : ''}">${n}</button>`).join('')}
       </nav>
@@ -396,9 +396,9 @@ function homeBody() {
 
     ${sectionHTML('rw')}${sectionHTML('math')}
     <footer class="gfoot"><div class="gfoot-in">
-      <p>Questions, answers, and explanations come live from the College Board Educator Question Bank. vault is an independent study tool and is not affiliated with or endorsed by College Board. SAT and PSAT are trademarks of College Board. Graphing calculator by Desmos.</p>
+      <p>Questions, answers, and explanations come live from the College Board Educator Question Bank. Vault is an independent study tool and is not affiliated with or endorsed by College Board. SAT and PSAT are trademarks of College Board. Graphing calculator by Desmos.</p>
       <p>Your progress is saved only in this browser. Clearing site data resets it.</p>
-      <div class="gfoot-crumb"><span class="brand-mark sm" aria-hidden="true">v</span>${icon('next', 12)}<span>${esc(b.name)}</span></div>
+      <div class="gfoot-crumb"><span class="brand-mark sm" aria-hidden="true">V</span>${icon('next', 12)}<span>${esc(b.name)}</span></div>
     </div></footer>`;
 }
 
@@ -516,7 +516,7 @@ function renderPractice() {
   S.view = 'practice';
   S.navOpen = false;
   S.hl = false;
-  document.title = 'vault';
+  document.title = 'Vault';
   app.innerHTML = `
   <div class="practice" id="practice">
     <header class="pbar">
