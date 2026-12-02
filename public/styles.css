@@ -769,7 +769,7 @@ kbd {
 .why-wrong .rich { font-size: 15px; }
 
 .choice-main {
-  border-radius: 14px; border: 1px solid var(--line-2); background: var(--panel);
+  border-radius: 14px; border: 1px solid var(--line-2); background: var(--panel); gap: 20px;
   transition: border-color .2s, background .2s, box-shadow .2s;
 }
 .choice-main:hover { border-color: var(--accent); }
@@ -945,4 +945,5 @@ details.ex-steps > summary:hover .chev { color: var(--text); }
 .ex-wrong .yours-tag { margin-left: 6px; padding: 2px 8px; font-size: 11px; vertical-align: 1px; background: var(--bad-soft); color: var(--bad-ink); border: 0; }
 
 /* a fraction that opens an answer choice starts flush with the text, like a plain number does */
-.choice-body mjx-math > mjx-mfrac:first-child > mjx-frac { padding-left: 0; }
+/* the bar overhangs its digits by .1em, so pad exactly that much: the bar's left edge then sits on the text origin */
+.choice-body mjx-math > mjx-mfrac:first-child > mjx-frac { padding-left: .1em; }
