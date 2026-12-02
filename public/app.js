@@ -955,6 +955,130 @@ function formatRationale(html) {
   return t.innerHTML;
 }
 
+/* ---------- structured explanation ----------
+   College Board writes one long paragraph per answer choice. Turn that into:
+   a one-line takeaway, numbered steps (one sentence each), and a short row per wrong choice. */
+const NO_SPLIT_BEFORE = /(?:\b(?:Mr|Mrs|Ms|Dr|St|Jr|Sr|vs|etc|No|Vol|e\.g|i\.e|U\.S|a\.m|p\.m)|\b[A-Z])$/;
+const SENT_END = /[.!?][”"’)]*$/;
+const SENT_START = /^\s+(?=[A-Z“"‘(0-9])/;
+
+function sentencesOf(nodes) {
+  const out = [];
+  let box = document.createElement('span');
+  const flush = () => { if (box.textContent.replace(/[\s.,;:]+/g, '') || box.querySelector(MEDIA)) out.push(box.innerHTML.trim()); box = document.createElement('span'); };
+  for (const block of nodes) {
+    if (block.nodeType === Node.TEXT_NODE) { if (block.textContent.trim()) box.append(block.textContent); continue; }
+    if (block.nodeType !== Node.ELEMENT_NODE) continue;
+    if (block.tagName !== 'P') { flush(); out.push(`<div class="ex-block">${block.outerHTML}</div>`); continue; }
+    const kids = [...block.childNodes];
+    kids.forEach((n, i) => {
+      if (n.nodeType === Node.TEXT_NODE) {
+        let s = n.textContent;
+        const re = /([.!?][”"’)]*)(\s+)(?=[A-Z“"‘(0-9])/g;
+        let last = 0, m;
+        while ((m = re.exec(s))) {
+          const upto = s.slice(last, m.index + m[1].length);
+          const head = box.textContent + upto.slice(0, -m[1].length);
+          box.append(upto);
+          last = m.index + m[0].length;
+          if (!NO_SPLIT_BEFORE.test(head.trim())) flush();
+          else box.append(m[2]);
+        }
+        const rest = s.slice(last);
+        box.append(rest);
+        if (SENT_END.test(rest.trimEnd()) && /\s$/.test(rest) && kids[i + 1]?.nodeType === Node.ELEMENT_NODE) flush();
+      } else {
+        box.append(n.cloneNode(true));
+        const nx = kids[i + 1];
+        if (SENT_END.test(n.textContent.trim()) && nx?.nodeType === Node.TEXT_NODE && SENT_START.test(nx.textContent)) flush();
+      }
+    });
+    flush();
+  }
+  return out;
+}
+
+// Edit the start of an HTML snippet: drop a leading pattern, then capitalize the first letter.
+function tidyStart(html, drop) {
+  const s = document.createElement('span');
+  s.innerHTML = html;
+  const w = document.createTreeWalker(s, NodeFilter.SHOW_TEXT);
+  let first = true;
+  while (w.nextNode()) {
+    const tn = w.currentNode;
+    if (tn.parentElement.closest('math')) break;
+    if (first && drop) tn.textContent = tn.textContent.replace(drop, '');
+    first = false;
+    if (!tn.textContent.trim()) continue;
+    tn.textContent = tn.textContent.replace(/^(\s*)([a-z])/, (_, a, b) => a + b.toUpperCase());
+    break;
+  }
+  return s.innerHTML.trim();
+}
+const plain = (html) => { const s = document.createElement('span'); s.innerHTML = html; return s.textContent.trim(); };
+
+function structureRationale(html, sec, yours, collapse) {
+  const t = document.createElement('template');
+  t.innerHTML = formatRationale(html);
+  const groups = [{ kind: 'intro', letters: [], nodes: [] }];
+  for (const b of [...t.content.childNodes]) {
+    if (b.nodeType === Node.TEXT_NODE && !b.textContent.trim()) continue;
+    const lead = b.nodeType === Node.ELEMENT_NODE && b.tagName === 'P' ? b.querySelector(':scope > strong.lead, :scope > strong.lead-x') : null;
+    let atStart = false;
+    if (lead) { atStart = true; for (let n = lead.previousSibling; n; n = n.previousSibling) if (n.textContent.trim()) atStart = false; }
+    if (lead && atStart) {
+      const letters = (lead.textContent.match(/\b[A-D]\b/g) || []);
+      lead.remove();
+      groups.push({ kind: lead.classList.contains('lead-x') ? 'wrong' : 'right', letters, nodes: [b] });
+    } else groups[groups.length - 1].nodes.push(b);
+  }
+  const intro = groups[0];
+  const right = groups.find((g) => g.kind === 'right');
+  const wrong = groups.filter((g) => g.kind === 'wrong');
+  const main = sentencesOf([...intro.nodes, ...(right ? right.nodes : [])]);
+  if (!main.length && !wrong.length) return null;
+
+  // pick the takeaway
+  let summary = null, steps = main.slice();
+  const lead0 = steps.length ? plain(steps[0]) : '';
+  if (right && /^[\s.,;:]*because\b/i.test(lead0)) {
+    summary = tidyStart(steps.shift(), /^[\s.,;:]*because\s+/i);
+    // "It most accurately states…" → "Choice C most accurately states…"
+    if (right.letters.length === 1) summary = summary.replace(/^It\s+/, `Choice ${right.letters[0]} `);
+  } else if (steps.length > 1 && /^[\s.,;:]*the correct answers? (?:is|are)\b/i.test(lead0)) {
+    summary = tidyStart(steps.shift(), /^[\s.,;:]+/);
+  } else {
+    const k = steps.map(plain).findLastIndex((s) => /^(therefore|thus|hence|so|it follows that)\b/i.test(s));
+    if (k >= 0 && steps.length > 1) summary = tidyStart(steps.splice(k, 1)[0], /^\s*(therefore|thus|hence|so|it follows that),?\s*/i);
+    else if (steps.length) summary = tidyStart(steps.shift(), /^[\s.,;:]+/);
+  }
+  if (steps.length) steps[0] = tidyStart(steps[0], /^[\s.,;:]+/);
+
+  const letterChip = (L) => `<span class="ex-letter">${L}</span>`;
+  const rightLetters = right?.letters || [];
+  const parts = [];
+  if (summary) parts.push(`<section class="ex-sum">
+      <div class="ex-label">${rightLetters.length ? `${rightLetters.map(letterChip).join('')}` : ''}In short</div>
+      <p class="rich">${summary}</p></section>`);
+  if (steps.length) {
+    const label = sec === 'math' ? 'How to solve it' : 'Why it works';
+    const body = steps.length === 1 ? `<p class="rich">${steps[0]}</p>` : `<ol class="rich">${steps.map((s) => `<li>${s}</li>`).join('')}</ol>`;
+    // long walkthroughs fold away when you already got it right; open when you missed it
+    if (steps.length > 4) parts.push(`<details class="ex-steps" ${collapse ? '' : 'open'}>
+        <summary class="ex-label">${label}<span class="ex-count">${steps.length} steps</span><span class="chev">${icon('chevUp', 14)}</span></summary>${body}</details>`);
+    else parts.push(`<section class="ex-steps"><div class="ex-label">${label}</div>${body}</section>`);
+  }
+  if (wrong.length) parts.push(`<section class="ex-wrong">
+      <div class="ex-label">Why the others are wrong</div>
+      <ul>${wrong.map((g) => {
+        const reason = sentencesOf(g.nodes).map((s, i) => (i === 0 ? tidyStart(s, /^[\s.,;:]*(?:and\s+|because\s+|since\s+|as\s+)?/i) : s)).join(' ');
+        const mine = yours && g.letters.includes(yours);
+        return `<li class="${mine ? 'mine' : ''}"><span class="ex-letters">${g.letters.map(letterChip).join('')}</span>
+          <div class="rich">${reason || 'Incorrect.'}${mine ? ' <span class="yours-tag">Your answer</span>' : ''}</div></li>`;
+      }).join('')}</ul></section>`);
+  return parts.join('');
+}
+
 function showExplanation(ok, scroll) {
   const { q, meta } = S.cur;
   const ex = $('#explain');
@@ -979,8 +1103,13 @@ function showExplanation(ok, scroll) {
       ${selfGrade ? `<div class="selfgrade">This question doesn't include an answer key we can auto-check — compare with the explanation:
         <button class="btn sm" data-act="self-ok">${icon('check', 14)} I got it right</button>
         <button class="btn sm" data-act="self-bad">${icon('x', 14)} I missed it</button></div>` : ''}
-      <div class="ex-sec-title">Explanation</div>
-      <div class="rich ex-text">${formatRationale(q.rationale)}</div>
+      ${(() => {
+        let structured = null;
+        try { structured = structureRationale(q.rationale, meta.sec, typeof res?.a === 'string' && /^[A-D]$/.test(res.a) ? res.a : null, ok === true); } catch (e) { console.warn('explanation structuring failed', e); }
+        return structured
+          ? `<div class="ex-struct">${structured}</div>`
+          : `<div class="ex-sec-title">Explanation</div><div class="rich ex-text">${formatRationale(q.rationale)}</div>`;
+      })()}
     </div>
   </div>`;
   typeset(ex);
