@@ -904,7 +904,7 @@ kbd {
 .ex-card .ex-lead.rich { font-size: 17px; line-height: 1.5; color: var(--text); }
 .ex-card.lead-only .ex-top { border-bottom: 0; }
 .ex-card.lead-only .ex-body { display: none; }
-.ex-card .ex-top { padding: 22px 24px; row-gap: 10px; }
+.ex-card .ex-top { padding: 22px 24px; row-gap: 16px; }
 .ex-card:has(.ex-struct) .ex-top { border-bottom: 0; }
 .ex-card:has(.ex-struct) .ex-body { padding: 0 24px 22px; }
 .ex-struct { display: block; border-top: 1px solid var(--line); }
