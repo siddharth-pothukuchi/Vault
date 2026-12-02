@@ -283,31 +283,40 @@ function renderHome() {
   document.title = 'vault';
   const st = store.settings;
   const scrollY = window.scrollY;
+  const ss = store.session;
+  const cont = ss && ss.i < ss.qs.length;
   app.innerHTML = `
-    <header class="topbar">
-      <div class="brand"><span class="brand-mark" aria-hidden="true">v</span><span class="brand-name">vault<small>SAT · PSAT</small></span></div>
-      <div class="seg" role="tablist" aria-label="Exam">
+    <header class="gnav"><div class="gnav-in">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">v</span><span class="brand-name">vault</span></div>
+      <nav class="gnav-links" role="tablist" aria-label="Exam">
         ${Object.entries(EXAMS).map(([id, n]) => `<button data-exam="${id}" class="${st.exam === id ? 'on' : ''}">${n}</button>`).join('')}
-      </div>
-      <div class="spacer"></div>
-      <button class="icon-btn" data-act="theme" title="Toggle light / dark">${icon(themeIcon())}</button>
-    </header>
+      </nav>
+      <button class="icon-btn" data-act="theme" title="Toggle light / dark">${icon(themeIcon(), 16)}</button>
+    </div></header>
+    <div class="lnav"><div class="lnav-in">
+      <span class="lnav-title">${esc(BANK_NAMES[st.exam])} Practice</span>
+      <nav class="lnav-links">
+        <button data-act="jump:rw">Reading and Writing</button>
+        <button data-act="jump:math">Math</button>
+        <button data-act="jump:settings">Settings</button>
+        ${cont ? `<button class="pill" data-act="continue">Continue</button>` : `<button class="pill" data-act="jump:rw">Practice</button>`}
+      </nav>
+    </div></div>
     <main class="home">${S.bank ? homeBody() : S.bankErr ? homeError() : homeSkeleton()}</main>`;
   window.scrollTo(0, scrollY);
 }
 
 function homeError() {
-  return `<div class="card" style="padding:28px">
-    <h2 style="margin:0 0 6px">Couldn't reach the question bank</h2>
-    <p style="color:var(--muted);margin:0 0 16px">${esc(S.bankErr)}. Check your internet connection and try again.</p>
-    <button class="btn primary" data-act="reload">${icon('retry', 16)} Try again</button></div>`;
+  return `<section class="hero">
+    <h1>Can't reach the<br />question bank.</h1>
+    <p class="hero-sub">${esc(S.bankErr)}. Check your internet connection and try again.</p>
+    <div class="hero-cta"><button class="btn primary" data-act="reload">Try again</button></div></section>`;
 }
 
 function homeSkeleton() {
   const blk = (h, w = '100%') => `<div class="skeleton" style="height:${h}px;width:${w}"></div>`;
-  return `<div class="hero"><div style="display:grid;gap:12px">${blk(14, '30%')}${blk(40, '80%')}${blk(18, '60%')}</div>
-    <div class="stats">${blk(92)}${blk(92)}${blk(92)}${blk(92)}</div></div>
-    <div class="sections"><div style="display:grid;gap:10px">${Array(8).fill(blk(44)).join('')}</div><div style="display:grid;gap:10px">${Array(8).fill(blk(44)).join('')}</div></div>
+  return `<section class="hero"><div class="sk-stack">${blk(60, '58%')}${blk(60, '72%')}${blk(40, '220px')}${blk(18, '50%')}</div></section>
+    <section class="band"><div class="band-in"><div class="tiles">${blk(260)}${blk(260)}</div></div></section>
     <p class="foot-note">Loading the official College Board question bank…</p>`;
 }
 
@@ -322,8 +331,9 @@ function homeBody() {
   const greet = h < 12 ? 'Good morning.' : h < 18 ? 'Good afternoon.' : 'Good evening.';
   const ss = store.session;
   const cont = ss && ss.i < ss.qs.length
-    ? `<button class="btn primary" data-act="continue">${icon('play', 15)} Continue · ${esc(ss.title)} <span style="opacity:.75;font-weight:500">${ss.i + 1}/${ss.qs.length}</span></button>`
+    ? `<button class="link" data-act="continue">Continue ${esc(ss.title)} (${ss.i + 1} of ${ss.qs.length})</button>`
     : '';
+  const today = store.days[todayKey()] || 0;
 
   const weak = [];
   for (const sec of ['rw', 'math']) for (const d of b.tree[sec]) for (const s of d.skills) {
@@ -334,27 +344,27 @@ function homeBody() {
 
   return `
     <section class="hero">
-      <div>
-        <div class="eyebrow">${esc(b.name)} · Official question bank</div>
-        <h1>${greet}<br /><span class="grad">Let's raise that score.</span></h1>
-        <p>${all.length.toLocaleString()} real College Board questions, organized by the exact skills the test measures — with full explanations and the built-in Desmos calculator.</p>
-        <div class="quick">
-          ${cont}
-          <button class="btn" data-start="mixed:rw">${icon('shuffle', 15)} Mixed R&amp;W</button>
-          <button class="btn" data-start="mixed:math">${icon('shuffle', 15)} Mixed Math</button>
-          <button class="btn" data-start="mistakes" ${mistakes ? '' : 'disabled'}>${icon('retry', 15)} Review mistakes${mistakes ? ` · ${mistakes}` : ''}</button>
-          <button class="btn" data-start="flagged" ${flagged ? '' : 'disabled'}>${icon('flag', 15)} Flagged${flagged ? ` · ${flagged}` : ''}</button>
-        </div>
+      <h1>${greet}<br />Let's raise that score.</h1>
+      <div class="hero-cta">
+        <button class="btn primary" data-start="mixed:rw">Mixed Reading and Writing</button>
+        <button class="btn primary" data-start="mixed:math">Mixed Math</button>
       </div>
+      <p class="hero-sub">${all.length.toLocaleString()} real College Board questions, sorted by the exact skills the test measures. Full explanations and the built‑in Desmos calculator included.</p>
+      <div class="hero-links">
+        ${cont}
+        <button class="link" data-start="mistakes" ${mistakes ? '' : 'disabled'}>Review mistakes${mistakes ? ` (${mistakes})` : ''}</button>
+        <button class="link" data-start="flagged" ${flagged ? '' : 'disabled'}>Flagged${flagged ? ` (${flagged})` : ''}</button>
+      </div>
+
       <div class="stats">
-        <div class="stat"><div class="label">Answered</div><div class="value">${ov.done.toLocaleString()}<small>/ ${ov.total.toLocaleString()}</small></div><span class="spark">${icon('chart')}</span></div>
-        <div class="stat"><div class="label">Accuracy</div><div class="value">${ov.acc == null ? '—' : pct(ov.acc)}</div><span class="spark">${icon('target')}</span></div>
-        <div class="stat"><div class="label">Day streak</div><div class="value">${streak()}<small>days</small></div><span class="spark" style="color:var(--warn)">${icon('flame')}</span></div>
-        <div class="stat"><div class="label">Today</div><div class="value">${store.days[todayKey()] || 0}<small>questions</small></div><span class="spark" style="color:var(--cyan)">${icon('today')}</span></div>
+        <div class="stat"><div class="value">${ov.done.toLocaleString()}</div><div class="label">of ${ov.total.toLocaleString()} answered</div></div>
+        <div class="stat"><div class="value">${ov.acc == null ? '—' : pct(ov.acc)}</div><div class="label">Accuracy</div></div>
+        <div class="stat"><div class="value">${streak()}</div><div class="label">Day streak</div></div>
+        <div class="stat"><div class="value">${today}</div><div class="label">Answered today</div></div>
       </div>
     </section>
 
-    <section class="card filters">
+    <section class="filters" id="settings">
       <div class="group"><span>Difficulty</span>
         <div class="seg">${['E', 'M', 'H'].map((d) => `<button class="${st.diff.includes(d) ? 'on' : ''}" data-set="diff:${d}"><span class="dot" style="background:var(--${d === 'E' ? 'ok' : d === 'M' ? 'warn' : 'bad'})"></span>${DIFF[d]}</button>`).join('')}</div>
       </div>
@@ -369,42 +379,47 @@ function homeBody() {
       </div>
     </section>
 
-    ${weak.length ? `<section class="card focus">
-      <div class="focus-head"><h3>Focus areas</h3><span class="eyebrow">Lowest accuracy</span></div>
+    ${weak.length ? `<section class="focus">
+      <h2>Focus areas.</h2>
+      <p class="band-sub">Your lowest accuracy so far.</p>
       <div class="focus-list">${weak.slice(0, 3).map(({ sec, d, s, x }) => `
         <button class="focus-item" data-start="skill:${sec}:${s.cd}">
+          <div class="acc">${pct(x.acc)}</div>
           <div class="n">${esc(s.name)}</div>
-          <div class="m"><span class="acc">${pct(x.acc)}</span> · ${x.done} answered · ${esc(d.name)}</div>
+          <div class="m">${x.done} answered · ${esc(d.name)}</div>
         </button>`).join('')}</div>
     </section>` : ''}
 
-    <div class="sections">${sectionHTML('rw')}${sectionHTML('math')}</div>
-    <p class="foot-note">Questions, answers, and explanations come live from the College Board Educator Question Bank. Progress is saved in this browser.</p>`;
+    ${sectionHTML('rw')}${sectionHTML('math')}
+    <footer class="gfoot"><div class="gfoot-in">
+      <p>Questions, answers, and explanations come live from the College Board Educator Question Bank. vault is an independent study tool and is not affiliated with or endorsed by College Board. SAT and PSAT are trademarks of College Board. Graphing calculator by Desmos.</p>
+      <p>Your progress is saved only in this browser. Clearing site data resets it.</p>
+      <div class="gfoot-crumb"><span class="brand-mark sm" aria-hidden="true">v</span>${icon('next', 12)}<span>${esc(b.name)}</span></div>
+    </div></footer>`;
 }
 
 function sectionHTML(sec) {
   const doms = S.bank.tree[sec];
   const qs = S.bank[sec];
   const st = statFor(qs);
-  return `<section class="card section">
-    <div class="section-head">
-      <div class="section-icon ${sec}">${icon(sec === 'rw' ? 'book' : 'sigma')}</div>
-      <div><h2>${SEC_NAME[sec]}</h2><div class="sub">${qs.length.toLocaleString()} questions · ${st.done} done${st.acc != null ? ` · ${pct(st.acc)} accuracy` : ''}</div></div>
-      <div class="spacer"></div>
-      <button class="btn sm" data-start="section:${sec}">${icon('play', 13)} Practice all</button>
+  return `<section class="band ${sec === 'math' ? 'dark' : ''}" id="${sec}"><div class="band-in">
+    <div class="band-head">
+      <div class="app-icon ${sec}">${icon(sec === 'rw' ? 'book' : 'sigma', 26)}</div>
+      <h2>${SEC_NAME[sec]}.</h2>
+      <p class="band-sub">${qs.length.toLocaleString()} questions · ${st.done.toLocaleString()} done${st.acc != null ? ` · ${pct(st.acc)} accuracy` : ''}</p>
+      <div class="hero-links"><button class="link" data-start="section:${sec}">Practice all of ${SEC_NAME[sec]}</button></div>
     </div>
-    ${doms.map((d) => domainHTML(sec, d)).join('')}
-  </section>`;
+    <div class="tiles">${doms.map((d) => domainHTML(sec, d)).join('')}</div>
+  </div></section>`;
 }
 
 function domainHTML(sec, d) {
   const st = statFor(d.qs);
   return `<div class="domain">
     <button class="domain-head" data-start="domain:${sec}:${d.cd}" title="Practice all of ${esc(d.name)}">
-      <span class="ring" style="--p:${st.total ? Math.round((st.done / st.total) * 100) : 0}"></span>
       <span class="name">${esc(d.name)}</span>
-      <span class="count">${st.done}/${st.total}</span>
-      <span class="go">${icon('next', 16)}</span>
+      <span class="count">${st.done} of ${st.total} done</span>
+      <span class="go">Practice ${icon('next', 13)}</span>
     </button>
     ${d.skills.map((s) => {
       const x = statFor(s.qs);
@@ -1152,6 +1167,10 @@ app.addEventListener('click', (e) => {
     save();
     if (k === 'active' && S.raw) applyBank();
     return renderHome();
+  }
+  if (d.act && d.act.startsWith('jump:')) {
+    document.getElementById(d.act.slice(5))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
   }
   switch (d.act) {
     case 'theme': return toggleTheme();
