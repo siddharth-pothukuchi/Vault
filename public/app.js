@@ -107,6 +107,15 @@ function clean(html) {
     s.textContent = txt.replace(/^-/, '−');
     m.replaceWith(s);
   });
+  // Digits left inside real math (fractions, exponents, equations) are set as <mtext>, which MathJax
+  // draws in the page's own font (mtextInheritFont), so 35/16 matches a plain 57 next to it.
+  t.content.querySelectorAll('mn').forEach((mn) => {
+    const mt = document.createElementNS('http://www.w3.org/1998/Math/MathML', 'mtext');
+    for (const a of mn.attributes) mt.setAttribute(a.name, a.value);
+    mt.textContent = mn.textContent;
+    mt.classList.add('mn');
+    mn.replaceWith(mt);
+  });
   // A snippet that is nothing but one expression (e.g. an answer choice like 35/16) gets full-size fractions.
   const only = t.content.querySelectorAll('math');
   if (only.length === 1 && !t.content.textContent.replace(only[0].textContent, '').trim()) only[0].setAttribute('displaystyle', 'true');
@@ -1070,8 +1079,8 @@ function structureRationale(html, sec, yours, collapse) {
   const rightLetters = right?.letters || [];
   const parts = [];
   if (summary) parts.push(`<section class="ex-sum">
-      <div class="ex-label">${rightLetters.length ? `${rightLetters.map(letterChip).join('')}` : ''}In short</div>
-      <p class="rich">${summary}</p></section>`);
+      <div class="ex-label">In short</div>
+      <div class="ex-row">${rightLetters.length ? `<span class="ex-letters">${rightLetters.map(letterChip).join('')}</span>` : ''}<div class="rich">${summary}</div></div></section>`);
   if (steps.length) {
     const label = sec === 'math' ? 'How to solve it' : 'Why it works';
     const body = steps.length === 1 ? `<p class="rich">${steps[0]}</p>` : `<ol class="rich">${steps.map((s) => `<li>${s}</li>`).join('')}</ol>`;

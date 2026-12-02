@@ -16,12 +16,13 @@
       document.documentElement.dataset.theme = t || 'light';
     } catch {}
     window.MathJax = {
-      options: { enableMenu: false },
-      chtml: { scale: 1.13, matchFontHeight: false, mtextInheritFont: true },
+      options: { enableMenu: false, enableEnrichment: false, enableSpeech: false, enableBraille: false, enableExplorer: false },
+      output: { font: 'mathjax-fira', scale: 1.04, matchFontHeight: false, mtextInheritFont: true, linebreaks: { inline: false } },
+      chtml: { scale: 1.04, matchFontHeight: false, mtextInheritFont: true },
       startup: { typeset: false },
     };
   </script>
-  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/mml-chtml.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@4/mml-chtml.js"></script>
 </head>
 <body>
   <div id="app"></div>
