@@ -640,16 +640,27 @@ kbd {
 .stat .value { font-size: 40px; line-height: 1.1; font-weight: 600; letter-spacing: -.02em; margin: 0; }
 .stat .label { display: block; font-size: 12px; line-height: 1.33; font-weight: 400; color: var(--text); margin-top: 8px; }
 
-/* ---------- practice settings ---------- */
+/* ---------- practice settings: an iOS-style list ---------- */
 .filters {
-  max-width: var(--page); margin: 0 auto; padding: 28px 32px; border-radius: var(--radius);
-  background: var(--panel-2); border: 0; box-shadow: none;
-  display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 22px 44px;
+  max-width: 760px; margin: 0 auto; padding: 6px 28px; border-radius: var(--radius);
+  background: var(--panel-2); border: 0; box-shadow: none; display: block;
 }
-.filters .group { flex-direction: column; align-items: center; gap: 10px; }
-.filters .group > span { font-size: 12px; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--muted); }
-.filters .seg button { height: 28px; padding: 0 14px; display: inline-flex; align-items: center; }
-.seg .dot { width: 7px; height: 7px; border-radius: 50%; margin-right: 7px; flex: none; }
+.setting { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 18px 0; }
+.setting + .setting { border-top: 1px solid var(--line); }
+.s-text { min-width: 0; }
+.s-name { font-size: 17px; font-weight: 600; letter-spacing: -.011em; }
+.s-desc { font-size: 14px; color: var(--muted); margin-top: 2px; }
+.setting .seg { flex: none; }
+.setting .seg button { height: 28px; padding: 0 14px; display: inline-flex; align-items: center; }
+.pills { display: flex; gap: 8px; flex: none; }
+.pill-opt {
+  height: 32px; padding: 0 14px; border-radius: 980px; display: inline-flex; align-items: center; gap: 7px;
+  font-size: 14px; color: var(--text); background: var(--fill); transition: background .2s, color .2s;
+}
+.pill-opt:hover { background: color-mix(in srgb, var(--fill), var(--line-2)); }
+.pill-opt.on { background: var(--text); color: var(--bg); font-weight: 500; }
+.pill-opt .dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.dot.E { background: var(--ok); } .dot.M { background: var(--warn); } .dot.H { background: var(--bad); }
 
 /* ---------- focus areas ---------- */
 .focus { max-width: var(--page); margin: 100px auto 0; padding: 0 22px; text-align: center; }
@@ -679,31 +690,33 @@ kbd {
 .band-sub { font-size: 21px; line-height: 1.38; color: var(--muted); margin: 14px 0 0; letter-spacing: .004em; }
 .band-head .hero-links { margin-top: 20px; }
 
-.tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; margin-top: 56px; grid-auto-rows: 1fr; align-items: stretch; }
-.domain { margin: 0; padding: 30px 30px 14px; border-radius: var(--radius); background: var(--panel-2); display: flex; flex-direction: column; container-type: inline-size; }
+.tiles { display: grid; gap: 64px; margin-top: 64px; }
+.domain { margin: 0; padding: 0; border-radius: 0; background: none; }
 .domain-head {
-  display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 4px 16px;
-  padding: 0 0 18px; border-radius: 0; text-align: left; background: none;
+  display: flex; align-items: baseline; gap: 14px; padding: 0 0 16px; margin-bottom: 20px;
+  border-bottom: 1px solid var(--line); text-align: left;
 }
-.domain-head:hover { background: none; }
-.domain-head .name { grid-column: 1 / -1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: var(--display); font-size: clamp(15px, 5.6cqi, 21px); line-height: 1.17; font-weight: 600; letter-spacing: .009em; }
-.domain-head .go {
-  grid-column: 2; grid-row: 2; opacity: 1; transform: none; color: var(--accent-ink); font-size: 14px;
-  display: inline-flex; align-items: center; gap: 2px; white-space: nowrap;
-}
-.domain-head:hover .go { transform: none; text-decoration: underline; text-underline-offset: 2px; }
-.domain-head .count { grid-column: 1; grid-row: 2; font-size: 14px; color: var(--muted); }
+.domain-head .name { flex: none; margin: 0; font-family: var(--display); font-size: 24px; line-height: 1.17; font-weight: 600; letter-spacing: .009em; }
+.domain-head .count { font-size: 14px; color: var(--muted); flex: 1; white-space: nowrap; }
+.domain-head .link { font-size: 14px; white-space: nowrap; }
 
+/* every skill is an identical card */
+.skills { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); grid-auto-rows: 140px; gap: 16px; }
 .skill {
-  display: grid; grid-template-columns: 1fr auto; gap: 12px 14px; padding: 14px 0 0; border-radius: 0;
-  background: none;
+  display: flex; flex-direction: column; justify-content: space-between; align-items: stretch; gap: 12px;
+  height: 100%; padding: 20px 22px; border-radius: var(--radius); border: 0; text-align: left;
+  background: var(--panel-2); transition: transform .3s var(--ease), background .2s;
 }
-.skill:hover { background: none; }
-.skill .n { font-size: 15px; color: var(--text); font-weight: 400; }
-.skill:hover .n { color: var(--accent-ink); }
-.skill .meta { font-size: 13px; color: var(--muted); }
-.bar { border-radius: 2px; height: 2px; background: var(--line); }
-.skill:last-child .bar { background: transparent; }
+.skill:hover { background: var(--panel-3); transform: scale(1.02); }
+.skill .n {
+  font-size: 16px; line-height: 1.25; font-weight: 600; letter-spacing: -.011em; color: var(--text);
+  flex: none; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.skill:hover .n { color: var(--text); }
+.skill .foot { display: grid; gap: 8px; }
+.skill .meta { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.skill .meta .acc { font-weight: 600; }
+.bar { grid-column: auto; border-radius: 2px; height: 3px; background: var(--panel-3); }
 .bar .bad { opacity: .9; }
 .skill .meta .acc.good { color: var(--ok-ink); } .skill .meta .acc.mid { color: var(--warn); } .skill .meta .acc.low { color: var(--bad-ink); }
 
@@ -839,5 +852,9 @@ kbd {
   .band-sub { font-size: 19px; }
   .stats { grid-template-columns: repeat(2, 1fr); row-gap: 32px; }
   .gnav-links { gap: 16px; }
-  .domain { padding: 24px 22px 10px; }
+  .setting { flex-direction: column; align-items: flex-start; gap: 12px; }
+  .pills { flex-wrap: wrap; }
+  .domain-head { flex-wrap: wrap; row-gap: 4px; }
+  .domain-head .name { flex-basis: 100%; }
+  .skills { grid-auto-rows: 118px; }
 }

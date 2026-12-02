@@ -365,16 +365,20 @@ function homeBody() {
     </section>
 
     <section class="filters" id="settings">
-      <div class="group"><span>Difficulty</span>
-        <div class="seg">${['E', 'M', 'H'].map((d) => `<button class="${st.diff.includes(d) ? 'on' : ''}" data-set="diff:${d}"><span class="dot" style="background:var(--${d === 'E' ? 'ok' : d === 'M' ? 'warn' : 'bad'})"></span>${DIFF[d]}</button>`).join('')}</div>
+      <div class="setting">
+        <div class="s-text"><div class="s-name">Difficulty</div><div class="s-desc">Choose one or more.</div></div>
+        <div class="pills">${['E', 'M', 'H'].map((d) => `<button class="pill-opt ${st.diff.includes(d) ? 'on' : ''}" data-set="diff:${d}" aria-pressed="${st.diff.includes(d)}"><span class="dot ${d}"></span>${DIFF[d]}</button>`).join('')}</div>
       </div>
-      <div class="group"><span>Show</span>
+      <div class="setting">
+        <div class="s-text"><div class="s-name">Show</div><div class="s-desc">Which questions go into a set.</div></div>
         <div class="seg">${[['all', 'All'], ['new', 'Unanswered'], ['missed', 'Missed'], ['flagged', 'Flagged']].map(([v, l]) => `<button class="${st.status === v ? 'on' : ''}" data-set="status:${v}">${l}</button>`).join('')}</div>
       </div>
-      <div class="group"><span title="College Board marks some questions as active (currently in use). Its own question bank lets you leave them out.">Active questions</span>
-        <div class="seg">${[['include', 'Include'], ['exclude', 'Exclude']].map(([v, l]) => `<button class="${st.active === v ? 'on' : ''}" data-set="active:${v}" title="${v === 'exclude' ? `Hide the ${b.activeCount.toLocaleString()} active questions in this exam` : 'Show every question'}">${l}</button>`).join('')}</div>
+      <div class="setting">
+        <div class="s-text"><div class="s-name">Active questions</div><div class="s-desc">${b.activeCount.toLocaleString()} questions College Board currently uses on real tests.</div></div>
+        <div class="seg">${[['include', 'Include'], ['exclude', 'Exclude']].map(([v, l]) => `<button class="${st.active === v ? 'on' : ''}" data-set="active:${v}">${l}</button>`).join('')}</div>
       </div>
-      <div class="group"><span>Set size</span>
+      <div class="setting">
+        <div class="s-text"><div class="s-name">Set size</div><div class="s-desc">Questions per practice set.</div></div>
         <div class="seg">${['10', '20', '40', 'all'].map((v) => `<button class="${st.size === v ? 'on' : ''}" data-set="size:${v}">${v === 'all' ? 'All' : v}</button>`).join('')}</div>
       </div>
     </section>
@@ -416,20 +420,22 @@ function sectionHTML(sec) {
 function domainHTML(sec, d) {
   const st = statFor(d.qs);
   return `<div class="domain">
-    <button class="domain-head" data-start="domain:${sec}:${d.cd}" title="Practice all of ${esc(d.name)}">
-      <span class="name">${esc(d.name)}</span>
+    <div class="domain-head">
+      <h3 class="name">${esc(d.name)}</h3>
       <span class="count">${st.done} of ${st.total} done</span>
-      <span class="go">Practice ${icon('next', 13)}</span>
-    </button>
-    ${d.skills.map((s) => {
+      <button class="link" data-start="domain:${sec}:${d.cd}">Practice all</button>
+    </div>
+    <div class="skills">${d.skills.map((s) => {
       const x = statFor(s.qs);
       const cls = x.acc == null ? '' : x.acc >= 0.8 ? 'good' : x.acc >= 0.6 ? 'mid' : 'low';
-      return `<button class="skill" data-start="skill:${sec}:${s.cd}">
+      return `<button class="skill" data-start="skill:${sec}:${s.cd}" title="${esc(s.name)}">
         <span class="n">${esc(s.name)}</span>
-        <span class="meta">${x.acc != null ? `<span class="acc ${cls}">${pct(x.acc)}</span>` : ''}<span>${x.done}/${x.total}</span></span>
-        <span class="bar"><i class="ok" style="width:${(x.ok / x.total) * 100}%"></i><i class="bad" style="width:${((x.done - x.ok) / x.total) * 100}%"></i></span>
+        <span class="foot">
+          <span class="meta"><span>${x.done} of ${x.total}</span>${x.acc != null ? `<span class="acc ${cls}">${pct(x.acc)}</span>` : ''}</span>
+          <span class="bar"><i class="ok" style="width:${(x.ok / x.total) * 100}%"></i><i class="bad" style="width:${((x.done - x.ok) / x.total) * 100}%"></i></span>
+        </span>
       </button>`;
-    }).join('')}
+    }).join('')}</div>
   </div>`;
 }
 
@@ -1169,7 +1175,9 @@ app.addEventListener('click', (e) => {
     return renderHome();
   }
   if (d.act && d.act.startsWith('jump:')) {
-    document.getElementById(d.act.slice(5))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const el = document.getElementById(d.act.slice(5));
+    // short sections (settings) land in the middle of the screen; tall ones start just under the sticky nav
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: el.offsetHeight < window.innerHeight - 140 ? 'center' : 'start' });
     return;
   }
   switch (d.act) {
