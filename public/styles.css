@@ -947,3 +947,13 @@ details.ex-steps > summary:hover .chev { color: var(--text); }
 /* a fraction that opens an answer choice starts flush with the text, like a plain number does */
 /* the bar overhangs its digits by .1em, so pad exactly that much: the bar's left edge then sits on the text origin */
 .choice-body mjx-math > mjx-mfrac:first-child > mjx-frac { padding-left: .1em; }
+
+/* numeric fraction choices (35/16): HTML fraction in the text font; the bar's left edge sits on the text origin */
+.frac-wrap { display: inline-flex; align-items: center; gap: 3px; vertical-align: middle; }
+.frac {
+  display: inline-grid; justify-items: center; text-align: center;
+  font-size: 15px; line-height: 1.15; font-variant-numeric: lining-nums tabular-nums; letter-spacing: 0;
+}
+.frac .fn, .frac .fd { justify-self: stretch; padding: 0 2px; }
+.frac .fn { padding-bottom: 3px; border-bottom: 1px solid currentColor; }
+.frac .fd { padding-top: 3px; }

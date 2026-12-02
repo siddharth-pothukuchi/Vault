@@ -77,6 +77,22 @@ function toast(msg) {
 }
 
 // College Board content is trusted-ish, but strip anything executable before injecting it.
+// A choice that is just a numeric fraction (35/16, −3/4, 1.5/2) is drawn as a small HTML fraction in the
+// text font: tighter and cleaner than a display-size MathJax fraction. Anything else returns null.
+function simpleFraction(math) {
+  let kids = [...math.children];
+  while (kids.length === 1 && /^(mrow|mstyle)$/i.test(kids[0].localName)) kids = [...kids[0].children];
+  let neg = false;
+  if (kids.length === 2 && kids[0].localName === 'mo' && /^[−-]$/.test(kids[0].textContent.trim())) { neg = true; kids = [kids[1]]; }
+  if (kids.length !== 1 || kids[0].localName !== 'mfrac' || kids[0].children.length !== 2) return null;
+  const [n, d] = [...kids[0].children].map((k) => k.textContent.replace(/\s+/g, ''));
+  if (![n, d].every((x) => /^\d[\d,]*(?:\.\d+)?$/.test(x))) return null;
+  const s = document.createElement('span');
+  s.className = 'frac-wrap';
+  s.innerHTML = `${neg ? '<span class="frac-neg">−</span>' : ''}<span class="frac" role="math" aria-label="${neg ? 'negative ' : ''}${n} over ${d}"><span class="fn">${n}</span><span class="fd">${d}</span></span>`;
+  return s;
+}
+
 function clean(html) {
   const t = document.createElement('template');
   t.innerHTML = html || '';
@@ -118,7 +134,11 @@ function clean(html) {
   });
   // A snippet that is nothing but one expression (e.g. an answer choice like 35/16) gets full-size fractions.
   const only = t.content.querySelectorAll('math');
-  if (only.length === 1 && !t.content.textContent.replace(only[0].textContent, '').trim()) only[0].setAttribute('displaystyle', 'true');
+  if (only.length === 1 && !t.content.textContent.replace(only[0].textContent, '').trim()) {
+    const f = simpleFraction(only[0]);
+    if (f) only[0].replaceWith(f);
+    else only[0].setAttribute('displaystyle', 'true');
+  }
   // Keep punctuation glued to inline math so "350." never wraps the period onto its own line
   // (same for an opening bracket right before the math).
   t.content.querySelectorAll('math').forEach((m) => {
@@ -176,7 +196,7 @@ function typeset(el, done) {
 // every choice card is the same height (content stays vertically centered).
 function evenChoices(root) {
   const bodies = [...root.querySelectorAll('.choice-body')];
-  if (bodies.length < 2 || !root.querySelector('.choice-body mjx-mfrac')) return;
+  if (bodies.length < 2 || !root.querySelector('.choice-body mjx-mfrac, .choice-body .frac')) return;
   bodies.forEach((b) => { b.style.paddingBlock = ''; });
   const hs = bodies.map((b) => b.getBoundingClientRect().height);
   const max = Math.max(...hs);
