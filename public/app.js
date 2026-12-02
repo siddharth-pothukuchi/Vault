@@ -1098,19 +1098,19 @@ function structureRationale(html, sec, yours, collapse) {
     else parts.push(`<section class="ex-sec ex-steps"><div class="ex-label">${label}</div>${body}</section>`);
   }
   if (wrong.length) {
-    // choices that share the same reason are listed once ("A B  May result from…")
+    // one row per letter, so every row has a single chip and the reasons line up
     const rows = [];
     for (const g of wrong) {
       const reason = sentencesOf(g.nodes).map((s, i) => (i === 0 ? tidyStart(s, /^[\s.,;:]*(?:and\s+|because\s+|since\s+|as\s+)?/i) : s)).join(' ') || 'Incorrect.';
-      const same = rows.find((r) => plain(r.reason) === plain(reason));
-      if (same) same.letters.push(...g.letters); else rows.push({ reason, letters: [...g.letters] });
+      for (const L of g.letters.length ? g.letters : ['']) rows.push({ L, reason });
     }
+    rows.sort((x, y) => x.L.localeCompare(y.L));
     parts.push(`<section class="ex-sec ex-wrong">
       <div class="ex-label">Why not the others</div>
-      <ul>${rows.map((r) => {
-        const mine = yours && r.letters.includes(yours);
-        return `<li class="${mine ? 'mine' : ''}"><span class="ex-letters">${r.letters.sort().map((L) => letterChip(L, L === yours)).join('')}</span>
-          <div class="rich">${r.reason}${mine ? ' <span class="yours-tag">Your answer</span>' : ''}</div></li>`;
+      <ul>${rows.map(({ L, reason }) => {
+        const mine = yours && L === yours;
+        return `<li class="${mine ? 'mine' : ''}"><span class="ex-letters">${L ? letterChip(L, mine) : ''}</span>
+          <div class="rich">${reason}${mine ? ' <span class="yours-tag">Your answer</span>' : ''}</div></li>`;
       }).join('')}</ul></section>`);
   }
   return { summary, body: parts.join('') };
