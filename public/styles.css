@@ -923,7 +923,7 @@ kbd {
 }
 details.ex-steps > summary { list-style: none; cursor: pointer; user-select: none; }
 details.ex-steps > summary::-webkit-details-marker { display: none; }
-details.ex-steps:not([open]) { padding-block: 15px; }
+details.ex-steps:not([open]) { padding-block: 18px; }
 details.ex-steps:not([open]) > summary { margin-bottom: 0; }
 .ex-count { font-size: 15px; font-weight: 400; letter-spacing: 0; color: var(--muted); }
 .ex-count::before { content: '·'; margin-right: 8px; }
