@@ -162,14 +162,26 @@ function stripBlank(root) {
 
 const hasContent = (html) => !!html && (html.replace(/<[^>]+>/g, '').trim() || /<(img|svg|math|table)/i.test(html));
 
-function typeset(el) {
+function typeset(el, done) {
   let n = 0;
   const go = () => {
     if (window.MathJax && MathJax.typesetPromise) {
-      MathJax.startup.promise.then(() => MathJax.typesetPromise([el])).catch(() => {});
+      MathJax.startup.promise.then(() => MathJax.typesetPromise([el])).then(() => done?.()).catch(() => {});
     } else if (n++ < 150) setTimeout(go, 100);
   };
   go();
+}
+
+// When some choices are stacked fractions and the rest are one-line numbers, pad the short ones so
+// every choice card is the same height (content stays vertically centered).
+function evenChoices(root) {
+  const bodies = [...root.querySelectorAll('.choice-body')];
+  if (bodies.length < 2 || !root.querySelector('.choice-body mjx-mfrac')) return;
+  bodies.forEach((b) => { b.style.paddingBlock = ''; });
+  const hs = bodies.map((b) => b.getBoundingClientRect().height);
+  const max = Math.max(...hs);
+  if (max - Math.min(...hs) > 40) return; // a long, wrapping choice: leave the natural heights
+  bodies.forEach((b, i) => { if (max - hs[i] > 1) b.style.paddingBlock = `${(max - hs[i]) / 2}px`; });
 }
 
 /* ================= persistence ================= */
@@ -749,7 +761,7 @@ function renderQuestion() {
       <div class="qid" style="margin-top:28px">Question ID ${esc(meta.id)}</div>
     </div></article>`;
   qwrap.classList.toggle('hl-mode', S.hl);
-  typeset(qwrap);
+  typeset(qwrap, () => evenChoices(qwrap));
 
   if (q.type === 'spr') {
     const inp = $('#sprIn');
@@ -1075,29 +1087,33 @@ function structureRationale(html, sec, yours, collapse) {
   }
   if (steps.length) steps[0] = tidyStart(steps[0], /^[\s.,;:]+/);
 
-  const letterChip = (L) => `<span class="ex-letter">${L}</span>`;
-  const rightLetters = right?.letters || [];
+  const letterChip = (L, mine) => `<span class="ex-letter${mine ? ' mine' : ''}">${L}</span>`;
   const parts = [];
-  if (summary) parts.push(`<section class="ex-sum">
-      <div class="ex-label">In short</div>
-      <div class="ex-row">${rightLetters.length ? `<span class="ex-letters">${rightLetters.map(letterChip).join('')}</span>` : ''}<div class="rich">${summary}</div></div></section>`);
   if (steps.length) {
     const label = sec === 'math' ? 'How to solve it' : 'Why it works';
     const body = steps.length === 1 ? `<p class="rich">${steps[0]}</p>` : `<ol class="rich">${steps.map((s) => `<li>${s}</li>`).join('')}</ol>`;
     // long walkthroughs fold away when you already got it right; open when you missed it
-    if (steps.length > 4) parts.push(`<details class="ex-steps" ${collapse ? '' : 'open'}>
+    if (steps.length > 4) parts.push(`<details class="ex-sec ex-steps" ${collapse ? '' : 'open'}>
         <summary class="ex-label">${label}<span class="ex-count">${steps.length} steps</span><span class="chev">${icon('chevUp', 14)}</span></summary>${body}</details>`);
-    else parts.push(`<section class="ex-steps"><div class="ex-label">${label}</div>${body}</section>`);
+    else parts.push(`<section class="ex-sec ex-steps"><div class="ex-label">${label}</div>${body}</section>`);
   }
-  if (wrong.length) parts.push(`<section class="ex-wrong">
-      <div class="ex-label">Why the others are wrong</div>
-      <ul>${wrong.map((g) => {
-        const reason = sentencesOf(g.nodes).map((s, i) => (i === 0 ? tidyStart(s, /^[\s.,;:]*(?:and\s+|because\s+|since\s+|as\s+)?/i) : s)).join(' ');
-        const mine = yours && g.letters.includes(yours);
-        return `<li class="${mine ? 'mine' : ''}"><span class="ex-letters">${g.letters.map(letterChip).join('')}</span>
-          <div class="rich">${reason || 'Incorrect.'}${mine ? ' <span class="yours-tag">Your answer</span>' : ''}</div></li>`;
+  if (wrong.length) {
+    // choices that share the same reason are listed once ("A B  May result from…")
+    const rows = [];
+    for (const g of wrong) {
+      const reason = sentencesOf(g.nodes).map((s, i) => (i === 0 ? tidyStart(s, /^[\s.,;:]*(?:and\s+|because\s+|since\s+|as\s+)?/i) : s)).join(' ') || 'Incorrect.';
+      const same = rows.find((r) => plain(r.reason) === plain(reason));
+      if (same) same.letters.push(...g.letters); else rows.push({ reason, letters: [...g.letters] });
+    }
+    parts.push(`<section class="ex-sec ex-wrong">
+      <div class="ex-label">Why not the others</div>
+      <ul>${rows.map((r) => {
+        const mine = yours && r.letters.includes(yours);
+        return `<li class="${mine ? 'mine' : ''}"><span class="ex-letters">${r.letters.sort().map((L) => letterChip(L, L === yours)).join('')}</span>
+          <div class="rich">${r.reason}${mine ? ' <span class="yours-tag">Your answer</span>' : ''}</div></li>`;
       }).join('')}</ul></section>`);
-  return parts.join('');
+  }
+  return { summary, body: parts.join('') };
 }
 
 function showExplanation(ok, scroll) {
@@ -1113,24 +1129,24 @@ function showExplanation(ok, scroll) {
     ? `<span class="key">Correct answer${keys.length > 1 && q.type === 'spr' ? 's' : ''} <span class="vals">${keys.map((k) => `<span class="v">${esc(k)}</span>`).join('')}</span></span>`
     : '';
 
-  ex.innerHTML = `<div class="ex-card ${cls}">
+  let structured = null;
+  try { structured = structureRationale(q.rationale, meta.sec, typeof res?.a === 'string' && /^[A-D]$/.test(res.a) ? res.a : null, ok === true); } catch (e) { console.warn('explanation structuring failed', e); }
+
+  ex.innerHTML = `<div class="ex-card ${cls}${structured && !structured.body ? ' lead-only' : ''}">
     <div class="ex-top">
       <div class="ex-verdict"><span class="badge">${icon(badge, 16)}</span>${verdict}</div>
       <span class="spacer"></span>
       ${keyHTML}
       ${res && res.t != null ? `<span class="ex-time">${icon('clock', 14)} ${fmtTime(res.t)}</span>` : ''}
+      ${structured?.summary ? `<p class="ex-lead rich">${structured.summary}</p>` : ''}
     </div>
     <div class="ex-body">
       ${selfGrade ? `<div class="selfgrade">This question doesn't include an answer key we can auto-check — compare with the explanation:
         <button class="btn sm" data-act="self-ok">${icon('check', 14)} I got it right</button>
         <button class="btn sm" data-act="self-bad">${icon('x', 14)} I missed it</button></div>` : ''}
-      ${(() => {
-        let structured = null;
-        try { structured = structureRationale(q.rationale, meta.sec, typeof res?.a === 'string' && /^[A-D]$/.test(res.a) ? res.a : null, ok === true); } catch (e) { console.warn('explanation structuring failed', e); }
-        return structured
-          ? `<div class="ex-struct">${structured}</div>`
-          : `<div class="ex-sec-title">Explanation</div><div class="rich ex-text">${formatRationale(q.rationale)}</div>`;
-      })()}
+      ${structured
+        ? (structured.body ? `<div class="ex-struct">${structured.body}</div>` : '')
+        : `<div class="ex-sec-title">Explanation</div><div class="rich ex-text">${formatRationale(q.rationale)}</div>`}
     </div>
   </div>`;
   typeset(ex);
