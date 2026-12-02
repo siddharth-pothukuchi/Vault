@@ -900,17 +900,18 @@ kbd {
 
 /* ---------- structured explanation ----------
    one card: verdict + takeaway on top, then plain sections split by hairlines (no boxes in boxes) */
-.ex-lead { flex-basis: 100%; margin: 0 0 0 36px; font-size: 17px; line-height: 1.5; font-weight: 400; letter-spacing: -.012em; color: var(--text); }
+.ex-lead { flex-basis: 100%; margin: 0; font-size: 17px; line-height: 1.5; font-weight: 400; letter-spacing: -.012em; color: var(--text); }
 .ex-card .ex-lead.rich { font-size: 17px; line-height: 1.5; color: var(--text); }
-.ex-card.lead-only .ex-top { border-bottom: 0; padding-bottom: 22px; }
+.ex-card.lead-only .ex-top { border-bottom: 0; }
 .ex-card.lead-only .ex-body { display: none; }
-.ex-card:has(.ex-struct) .ex-top { border-bottom: 0; padding-bottom: 20px; }
-.ex-card:has(.ex-struct) .ex-body { padding-top: 0; }
+.ex-card .ex-top { padding: 22px 24px; row-gap: 10px; }
+.ex-card:has(.ex-struct) .ex-top { border-bottom: 0; }
+.ex-card:has(.ex-struct) .ex-body { padding: 0 24px 22px; }
 .ex-struct { display: block; border-top: 1px solid var(--line); }
-.ex-sec { padding: 20px 0; }
+.ex-sec { padding: 22px 0; }
 .ex-sec + .ex-sec { border-top: 1px solid var(--line); }
 .ex-sec:last-child { padding-bottom: 0; }
-.ex-label { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; font-size: 17px; line-height: 1.3; font-weight: 600; letter-spacing: -.022em; color: var(--text); }
+.ex-label { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 17px; line-height: 1.3; font-weight: 600; letter-spacing: -.022em; color: var(--text); }
 .ex-struct .rich { font-size: 15px; line-height: 1.6; color: var(--text-2); }
 .ex-struct .rich p { margin: 0; }
 
@@ -936,11 +937,11 @@ details.ex-steps > summary:hover .chev { color: var(--text); }
   font-size: 12px; font-weight: 600; background: var(--fill); color: var(--text);
 }
 .ex-letter.mine { background: var(--bad); color: #fff; }
-.ex-wrong ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
-.ex-wrong li { display: flex; align-items: flex-start; gap: 12px; }
+/* letters share one column so every reason starts at the same x, whether a row has one letter or two */
+.ex-wrong ul { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: auto 1fr; gap: 10px 12px; align-items: start; }
+.ex-wrong li { display: contents; }
 .ex-wrong .ex-letters { display: inline-flex; gap: 4px; flex: none; padding-top: 1px; }
 .ex-wrong .yours-tag { margin-left: 6px; padding: 2px 8px; font-size: 11px; vertical-align: 1px; background: var(--bad-soft); color: var(--bad-ink); border: 0; }
-@media (max-width: 734px) { .ex-lead { margin-left: 0; } }
 
 /* a fraction that opens an answer choice starts flush with the text, like a plain number does */
 .choice-body mjx-math > mjx-mfrac:first-child > mjx-frac { padding-left: 0; }
