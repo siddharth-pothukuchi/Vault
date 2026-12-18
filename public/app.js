@@ -1,4 +1,5 @@
 import { EXAMS as BANK_NAMES, QVERSION, fetchActive, fetchList, fetchQuestion } from './qbank.js';
+import { speechToMathML } from './speech.js';
 
 /* ================= constants ================= */
 const DESMOS_URL = 'https://www.desmos.com/api/v1.12/calculator.js?apiKey=1b76be0135fc4871965355a8517415ea';
@@ -54,6 +55,10 @@ const ICONS = {
   chart: '<path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/>',
   today: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
   home: '<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',
+  list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  settings: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
+  spark: '<path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V17h6v-.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2z"/>',
+  file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',
 };
 const icon = (name, size) =>
   `<svg class="i" viewBox="0 0 24 24"${size ? ` style="width:${size}px;height:${size}px"` : ''} aria-hidden="true">${ICONS[name]}</svg>`;
@@ -86,6 +91,15 @@ function clean(html) {
     for (const a of [...n.attributes]) {
       if (/^on/i.test(a.name) || (/^(href|src|xlink:href|action)$/i.test(a.name) && /^\s*javascript:/i.test(a.value))) n.removeAttribute(a.name);
     }
+  });
+  // Older items draw their math as PNG images; rebuild it from the spoken alt text so it is set in the same
+  // font and on the same baseline as the words around it. Anything the parser can't read stays an image.
+  t.content.querySelectorAll('img.math-img[alt]').forEach((img) => {
+    const mml = speechToMathML(img.getAttribute('alt'));
+    if (!mml) return;
+    const tpl = document.createElement('template');
+    tpl.innerHTML = mml;
+    img.replaceWith(tpl.content);
   });
   // A centered paragraph holding only an equation should render as display math (full-size fractions).
   t.content.querySelectorAll('p').forEach((p) => {
@@ -331,78 +345,81 @@ function route() {
 window.addEventListener('hashchange', route);
 
 /* ================= home ================= */
+// A document-style page: gray sidebar (exams + contents), then a single centered column with a big title,
+// property rows, a callout with the main actions, and each domain as a table of skills.
 function renderHome() {
   if (S.view === 'practice') teardownPractice();
   S.view = 'home';
   document.title = 'Vault';
   const st = store.settings;
   const scrollY = window.scrollY;
-  const ss = store.session;
-  const cont = ss && ss.i < ss.qs.length;
-  app.innerHTML = `
-    <header class="gnav"><div class="gnav-in">
-      <div class="brand"><span class="brand-mark" aria-hidden="true">V</span><span class="brand-name">Vault</span></div>
-      <nav class="gnav-links" role="tablist" aria-label="Exam">
-        ${Object.entries(EXAMS).map(([id, n]) => `<button data-exam="${id}" class="${st.exam === id ? 'on' : ''}">${n}</button>`).join('')}
-      </nav>
-      <button class="icon-btn" data-act="theme" title="Toggle light / dark">${icon(themeIcon(), 16)}</button>
-    </div></header>
-    <div class="lnav"><div class="lnav-in">
-      <span class="lnav-title">${esc(BANK_NAMES[st.exam])} Practice</span>
-      <nav class="lnav-links">
-        <button data-act="jump:rw">Reading and Writing</button>
-        <button data-act="jump:math">Math</button>
-        <button data-act="jump:settings">Settings</button>
-        ${cont ? `<button class="pill" data-act="continue">Continue</button>` : `<button class="pill" data-act="jump:rw">Practice</button>`}
-      </nav>
-    </div></div>
-    <main class="home">${S.bank ? homeBody() : S.bankErr ? homeError() : homeSkeleton()}</main>`;
+  const b = S.bank;
+  const navUnit = (sec) => `
+    <button class="side-item" data-act="jump:${sec}">${icon(sec === 'rw' ? 'book' : 'sigma', 16)}<span>${SEC_NAME[sec]}</span></button>
+    ${b ? b.tree[sec].map((d) => {
+      const x = statFor(d.qs);
+      return `<button class="side-item sub" data-act="jump:d-${sec}-${d.cd}"><span>${esc(d.name)}</span>${x.done ? `<small>${Math.round((x.done / x.total) * 100)}%</small>` : ''}</button>`;
+    }).join('') : ''}`;
+  app.innerHTML = `<div class="shell">
+    <aside class="side">
+      <div class="side-ws"><span class="brand-mark" aria-hidden="true">V</span><span class="brand-name">Vault</span></div>
+      <div class="side-group" role="tablist" aria-label="Exam">
+        <div class="side-label">Exams</div>
+        ${Object.entries(EXAMS).map(([id, n]) => `<button role="tab" aria-selected="${st.exam === id}" class="side-item ${st.exam === id ? 'on' : ''}" data-exam="${id}">${icon('file', 16)}<span>${n}</span></button>`).join('')}
+      </div>
+      <div class="side-group side-toc">
+        <div class="side-label">On this page</div>
+        <button class="side-item" data-act="jump:overview">${icon('list', 16)}<span>Overview</span></button>
+        ${navUnit('rw')}${navUnit('math')}
+        <button class="side-item" data-act="jump:settings">${icon('settings', 16)}<span>Practice settings</span></button>
+      </div>
+      <div class="side-foot">
+        <button class="side-item" data-act="theme">${icon(themeIcon(), 16)}<span>${themeIcon() === 'sun' ? 'Light mode' : 'Dark mode'}</span></button>
+      </div>
+    </aside>
+    <main class="doc">${b ? homeBody() : S.bankErr ? homeError() : homeSkeleton()}</main>
+  </div>`;
   window.scrollTo(0, scrollY);
-  for (const row of app.querySelectorAll('.skills')) {
-    row.addEventListener('scroll', () => syncRow(row), { passive: true });
-    syncRow(row);
-  }
+  watchCourseNav();
 }
 
-/* show the ‹ › paddles only on rows that overflow, and dim the one at an end */
-function syncRow(row) {
-  const dom = row.closest('.domain');
-  const prev = dom?.querySelector('[data-act="row-prev"]');
-  if (!prev) return; // loading skeleton: no paddles
-  const max = row.scrollWidth - row.clientWidth;
-  dom.classList.toggle('scrolls', max > 2);
-  prev.disabled = row.scrollLeft <= 2;
-  dom.querySelector('[data-act="row-next"]').disabled = row.scrollLeft >= max - 2;
+/* highlight the sidebar entry for whichever section is on screen */
+function watchCourseNav() {
+  S.navObs?.disconnect();
+  const links = [...app.querySelectorAll('.side-toc [data-act^="jump:"]')];
+  if (!links.length || !('IntersectionObserver' in window)) return;
+  const byId = new Map(links.map((l) => [l.dataset.act.slice(5), l]));
+  const seen = new Map();
+  S.navObs = new IntersectionObserver((entries) => {
+    for (const e of entries) seen.set(e.target.id, e.isIntersecting ? e.boundingClientRect.top : null);
+    let best = null, top = Infinity;
+    for (const [id, t] of seen) if (t != null && t < top) { top = t; best = id; }
+    if (best) links.forEach((l) => l.classList.toggle('on', l === byId.get(best)));
+  }, { rootMargin: '-40px 0px -60% 0px' });
+  for (const id of byId.keys()) { const el = document.getElementById(id); if (el) S.navObs.observe(el); }
 }
-window.addEventListener('resize', () => {
-  if (S.view === 'home') app.querySelectorAll('.skills').forEach(syncRow);
-});
 
 function homeError() {
-  return `<section class="hero">
-    <h1>Can't reach the<br />question bank.</h1>
-    <p class="hero-sub">${esc(S.bankErr)}. Check your internet connection and try again.</p>
-    <div class="hero-cta"><button class="btn primary" data-act="reload">Try again</button></div></section>`;
+  return `<div class="doc-in">
+    <h1 class="page-title">Can't reach the question bank</h1>
+    <div class="callout">${icon('x', 18)}<div><p>${esc(S.bankErr)}. Check your internet connection and try again.</p>
+      <div class="cta-row"><button class="btn primary" data-act="reload">Try again</button></div></div></div>
+  </div>`;
 }
 
 function homeSkeleton() {
   // mirrors the real layout piece for piece, so nothing jumps when the bank arrives
   const bar = (w, h, extra = '') => `<span class="skeleton" style="width:${w};height:${h}px;${extra}"></span>`;
-  const row = (n) => `<div class="domain">
-      <div class="domain-head">${bar('220px', 26)}${bar('90px', 14)}</div>
-      <div class="skills">${'<span class="skill skeleton"></span>'.repeat(n)}</div>
-    </div>`;
-  return `<section class="hero" aria-busy="true">
-      <div class="sk-stack">${bar('min(520px, 80%)', 52)}${bar('min(640px, 92%)', 52)}</div>
-      <div class="hero-cta">${bar('258px', 42, 'border-radius:980px')}${bar('150px', 42, 'border-radius:980px')}</div>
-      <div class="sk-stack sk-sub">${bar('min(540px, 90%)', 18)}${bar('min(420px, 70%)', 18)}</div>
-    </section>
-    <section class="filters">${[0, 1, 2, 3].map(() => `<div class="setting"><div class="s-text sk-col">${bar('120px', 17)}${bar('200px', 13)}</div>${bar('230px', 30, 'border-radius:9px')}</div>`).join('')}</section>
-    <section class="band"><div class="band-in">
-      <div class="band-head sk-col sk-center">${bar('56px', 56, 'border-radius:13px')}${bar('min(420px, 80%)', 56)}${bar('260px', 22)}</div>
-      <div class="tiles">${row(3)}${row(3)}</div>
-    </div></section>
-    <p class="foot-note">Loading the official College Board question bank…</p>`;
+  const rows = (n) => Array.from({ length: n }, () => `<div class="db-row sk">${bar('min(300px, 55%)', 14)}${bar('120px', 6, 'margin-left:auto')}</div>`).join('');
+  return `<div class="doc-in" aria-busy="true">
+    ${bar('min(340px, 70%)', 44, 'margin-top:4px')}
+    <div class="props">${[0, 1, 2, 3].map(() => `<div class="prop">${bar('110px', 14)}${bar('70px', 14)}</div>`).join('')}</div>
+    <div class="callout">${bar('100%', 70, 'background:transparent')}</div>
+    ${bar('260px', 28, 'margin-top:44px')}
+    ${bar('200px', 20, 'margin-top:28px')}
+    <div class="db">${rows(4)}</div>
+    <p class="foot-note">Loading the official College Board question bank…</p>
+  </div>`;
 }
 
 function homeBody() {
@@ -413,12 +430,11 @@ function homeBody() {
   const mistakes = all.filter((q) => store.answers[q.id] && !store.answers[q.id].ok).length;
   const flagged = all.filter((q) => store.flags[q.id]).length;
   const h = new Date().getHours();
-  const greet = h < 12 ? 'Good morning.' : h < 18 ? 'Good afternoon.' : 'Good evening.';
+  const greet = h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
   const ss = store.session;
-  const cont = ss && ss.i < ss.qs.length
-    ? `<button class="link" data-act="continue">Continue ${esc(ss.title)} (${ss.i + 1} of ${ss.qs.length})</button>`
-    : '';
+  const cont = ss && ss.i < ss.qs.length;
   const today = store.days[todayKey()] || 0;
+  const days = streak();
 
   const weak = [];
   for (const sec of ['rw', 'math']) for (const d of b.tree[sec]) for (const s of d.skills) {
@@ -427,32 +443,50 @@ function homeBody() {
   }
   weak.sort((a, c) => a.x.acc - c.x.acc);
 
-  return `
-    <section class="hero">
-      <h1>${greet}<br />Let's raise that score.</h1>
-      <div class="hero-cta">
-        <button class="btn primary" data-start="mixed:rw">Mixed Reading and Writing</button>
-        <button class="btn primary" data-start="mixed:math">Mixed Math</button>
+  const prop = (ic, label, value) => `<div class="prop"><span class="prop-k">${icon(ic, 15)}${label}</span><span class="prop-v">${value}</span></div>`;
+
+  return `<div class="doc-in">
+    <header id="overview">
+      <h1 class="page-title">${esc(b.name)} Practice</h1>
+      <div class="props">
+        ${prop('list', 'Questions', `${all.length.toLocaleString()} official College Board questions`)}
+        ${prop('check', 'Answered', ov.done ? `${ov.done.toLocaleString()} · ${today} today` : '<span class="empty-v">None yet</span>')}
+        ${prop('target', 'Accuracy', ov.acc != null ? accTag(ov.acc) : '<span class="empty-v">Empty</span>')}
+        ${prop('flame', 'Streak', days ? `${days} ${days === 1 ? 'day' : 'days'} in a row` : '<span class="empty-v">Empty</span>')}
       </div>
-      <p class="hero-sub">${all.length.toLocaleString()} real College Board questions, sorted by the exact skills the test measures. Full explanations and the built‑in Desmos calculator included.</p>
-      ${cont || mistakes || flagged ? `<div class="hero-links">
-        ${cont}
-        ${mistakes ? `<button class="link" data-start="mistakes">Review ${mistakes} ${mistakes === 1 ? 'mistake' : 'mistakes'}</button>` : ''}
-        ${flagged ? `<button class="link" data-start="flagged">${flagged} flagged</button>` : ''}
+    </header>
+
+    <div class="callout">
+      <span class="callout-ic">${icon('spark', 18)}</span>
+      <div class="callout-body">
+        <p><b>${greet}.</b> Start a mixed set, or pick any skill below to drill it. Every question has a full explanation${b.rw && b.math ? ', and math has the built-in Desmos calculator' : ''}.</p>
+        <div class="cta-row">
+          ${cont ? `<button class="btn primary" data-act="continue">Continue ${esc(ss.title)} · ${ss.i + 1}/${ss.qs.length}</button>` : ''}
+          <button class="btn ${cont ? '' : 'primary'}" data-start="mixed:rw">Mixed Reading and Writing</button>
+          <button class="btn" data-start="mixed:math">Mixed Math</button>
+          ${mistakes ? `<button class="btn" data-start="mistakes">Review ${mistakes} ${mistakes === 1 ? 'mistake' : 'mistakes'}</button>` : ''}
+          ${flagged ? `<button class="btn" data-start="flagged">${flagged} flagged</button>` : ''}
+        </div>
+      </div>
+    </div>
+
+    ${weak.length ? `<h2 class="h2">Skills to review</h2>
+      <p class="note">Your lowest accuracy so far.</p>
+      <div class="db review">
+        <div class="db-row db-head"><span>Skill</span><span>Domain</span><span>Answered</span><span>Accuracy</span></div>
+        ${weak.slice(0, 3).map(({ sec, d, s, x }) => `<button class="db-row" data-start="skill:${sec}:${s.cd}">
+          <span class="db-name">${esc(s.name)}</span><span class="db-dim">${esc(d.name)}</span><span class="db-num">${x.done}</span><span>${accTag(x.acc)}</span>
+        </button>`).join('')}
       </div>` : ''}
 
-      ${ov.done ? `<div class="stats">
-        <div class="stat"><div class="value">${ov.done.toLocaleString()}</div><div class="label">Questions answered</div></div>
-        <div class="stat"><div class="value">${pct(ov.acc)}</div><div class="label">Accuracy</div></div>
-        <div class="stat"><div class="value">${streak()}</div><div class="label">${streak() === 1 ? 'Day' : 'Days'} in a row</div></div>
-        <div class="stat"><div class="value">${today}</div><div class="label">Answered today</div></div>
-      </div>` : ''}
-    </section>
+    ${sectionHTML('rw')}${sectionHTML('math')}
 
-    <section class="filters" id="settings">
+    <h2 class="h2" id="settings">Practice settings</h2>
+    <p class="note">These apply to every set you start.</p>
+    <div class="settings">
       <div class="setting">
         <div class="s-text"><div class="s-name">Difficulty</div><div class="s-desc">Choose one or more.</div></div>
-        <div class="pills">${['E', 'M', 'H'].map((d) => `<button class="pill-opt ${st.diff.includes(d) ? 'on' : ''}" data-set="diff:${d}" aria-pressed="${st.diff.includes(d)}"><span class="dot ${d}"></span>${DIFF[d]}</button>`).join('')}</div>
+        <div class="toggles">${['E', 'M', 'H'].map((d) => `<button class="tag-btn ${d} ${st.diff.includes(d) ? 'on' : ''}" data-set="diff:${d}" aria-pressed="${st.diff.includes(d)}">${DIFF[d]}</button>`).join('')}</div>
       </div>
       <div class="setting">
         <div class="s-text"><div class="s-name">Show</div><div class="s-desc">Which questions go into a set.</div></div>
@@ -466,70 +500,57 @@ function homeBody() {
         <div class="s-text"><div class="s-name">Set size</div><div class="s-desc">Questions per practice set.</div></div>
         <div class="seg">${['10', '20', '40', 'all'].map((v) => `<button class="${st.size === v ? 'on' : ''}" data-set="size:${v}">${v === 'all' ? 'All' : v}</button>`).join('')}</div>
       </div>
-    </section>
+    </div>
 
-    ${weak.length ? `<section class="focus">
-      <h2>Focus areas.</h2>
-      <p class="band-sub">Your lowest accuracy so far.</p>
-      <div class="focus-list">${weak.slice(0, 3).map(({ sec, d, s, x }) => `
-        <button class="focus-item" data-start="skill:${sec}:${s.cd}">
-          <div class="acc">${pct(x.acc)}</div>
-          <div class="n">${esc(s.name)}</div>
-          <div class="m">${x.done} answered · ${esc(d.name)}</div>
-        </button>`).join('')}</div>
-    </section>` : ''}
-
-    ${sectionHTML('rw')}${sectionHTML('math')}
-    <footer class="gfoot"><div class="gfoot-in">
+    <footer class="gfoot">
       <p>Questions, answers, and explanations come live from the College Board Educator Question Bank. Vault is an independent study tool and is not affiliated with or endorsed by College Board. SAT and PSAT are trademarks of College Board. Graphing calculator by Desmos.</p>
       <p>Your progress is saved only in this browser. Clearing site data resets it.</p>
-      <div class="gfoot-crumb"><span class="brand-mark sm" aria-hidden="true">V</span>${icon('next', 12)}<span>${esc(b.name)}</span></div>
-    </div></footer>`;
+    </footer>
+  </div>`;
+}
+
+/* accuracy as a colored tag: green / yellow / red */
+function accTag(acc) {
+  const cls = acc >= 0.8 ? 'green' : acc >= 0.6 ? 'yellow' : 'red';
+  return `<span class="tag-pill ${cls}">${pct(acc)}</span>`;
 }
 
 function sectionHTML(sec) {
   const doms = S.bank.tree[sec];
   const qs = S.bank[sec];
   const st = statFor(qs);
-  return `<section class="band ${sec === 'math' ? 'dark' : ''}" id="${sec}"><div class="band-in">
-    <div class="band-head">
-      <div class="app-icon ${sec}">${icon(sec === 'rw' ? 'book' : 'sigma', 26)}</div>
-      <h2>${SEC_NAME[sec]}.</h2>
-      <p class="band-sub">${qs.length.toLocaleString()} questions · ${st.done.toLocaleString()} done${st.acc != null ? ` · ${pct(st.acc)} accuracy` : ''}</p>
-      <div class="hero-links"><button class="link" data-start="section:${sec}">Practice all of ${SEC_NAME[sec]}</button></div>
+  return `<section class="unit" id="${sec}">
+    <div class="h2-row">
+      <h2 class="h2">${SEC_NAME[sec]}</h2>
+      <button class="btn sm" data-start="section:${sec}">Practice all</button>
     </div>
-    <div class="tiles">${doms.map((d) => domainHTML(sec, d)).join('')}</div>
-  </div></section>`;
+    <p class="note">${qs.length.toLocaleString()} questions across ${doms.length} domains${st.done ? ` · ${st.done.toLocaleString()} answered` : ''}${st.acc != null ? ` · ${pct(st.acc)} accuracy` : ''}</p>
+    ${doms.map((d) => domainHTML(sec, d)).join('')}
+  </section>`;
 }
 
 function domainHTML(sec, d) {
   const st = statFor(d.qs);
-  return `<div class="domain">
-    <div class="domain-head">
-      <h3 class="name">${esc(d.name)}</h3>
-      <span class="count">${st.done ? `${st.done.toLocaleString()} of ${st.total.toLocaleString()} done` : `${st.total.toLocaleString()} questions`}</span>
-      <button class="link" data-start="domain:${sec}:${d.cd}">Practice all</button>
-      <span class="paddles">
-        <button class="paddle" data-act="row-prev" aria-label="Scroll left">${icon('back', 16)}</button>
-        <button class="paddle" data-act="row-next" aria-label="Scroll right">${icon('next', 16)}</button>
-      </span>
+  return `<div class="domain" id="d-${sec}-${d.cd}">
+    <div class="h3-row">
+      <h3 class="h3">${esc(d.name)}</h3>
+      <span class="count">${st.done ? `${st.done.toLocaleString()} of ${st.total.toLocaleString()}` : `${st.total.toLocaleString()} questions`}</span>
+      <button class="btn-text" data-start="domain:${sec}:${d.cd}">Practice domain ${icon('next', 14)}</button>
     </div>
-    <div class="skills">${d.skills.map((s) => {
-      const x = statFor(s.qs);
-      const cls = x.acc == null ? '' : x.acc >= 0.8 ? 'good' : x.acc >= 0.6 ? 'mid' : 'low';
-      const by = { E: 0, M: 0, H: 0 };
-      for (const q of s.qs) if (by[q.diff] != null) by[q.diff]++;
-      return `<button class="skill" data-start="skill:${sec}:${s.cd}" title="${esc(s.name)}">
-        <span class="n">${esc(s.name)}</span>
-        <span class="foot">
-          <span class="meta">
-            <span>${x.done ? `${x.done} of ${x.total} done` : `${x.total} questions`}${x.acc != null ? ` · <b class="acc ${cls}">${pct(x.acc)}</b>` : ''}</span>
-            <span class="diffs" title="Easy · Medium · Hard">${['E', 'M', 'H'].map((k) => `<span><i class="dot ${k}"></i>${by[k]}</span>`).join('')}</span>
-          </span>
-          ${x.done ? `<span class="bar"><i class="ok" style="width:${(x.ok / x.total) * 100}%"></i><i class="bad" style="width:${((x.done - x.ok) / x.total) * 100}%"></i></span>` : ''}
-        </span>
-      </button>`;
-    }).join('')}</div>
+    <div class="db">
+      <div class="db-row db-head"><span>Skill</span><span>Difficulty</span><span>Progress</span><span>Accuracy</span></div>
+      ${d.skills.map((s) => {
+        const x = statFor(s.qs);
+        const by = { E: 0, M: 0, H: 0 };
+        for (const q of s.qs) if (by[q.diff] != null) by[q.diff]++;
+        return `<button class="db-row" data-start="skill:${sec}:${s.cd}">
+          <span class="db-name">${esc(s.name)}</span>
+          <span class="diffs" title="Easy · Medium · Hard">${['E', 'M', 'H'].map((k) => `<span><i class="dot ${k}"></i>${by[k]}</span>`).join('')}</span>
+          <span class="db-prog"><span class="bar">${x.done ? `<i class="ok" style="width:${(x.ok / x.total) * 100}%"></i><i class="bad" style="width:${((x.done - x.ok) / x.total) * 100}%"></i>` : ''}</span><span class="db-num">${x.done}/${x.total}</span></span>
+          <span>${x.acc != null ? accTag(x.acc) : '<span class="empty-v">—</span>'}</span>
+        </button>`;
+      }).join('')}
+    </div>
   </div>`;
 }
 
@@ -1417,15 +1438,11 @@ app.addEventListener('click', (e) => {
     if (k === 'active' && S.raw) applyBank();
     return renderHome();
   }
-  if (d.act === 'row-prev' || d.act === 'row-next') {
-    const row = t.closest('.domain').querySelector('.skills');
-    row.scrollBy({ left: (d.act === 'row-next' ? 1 : -1) * Math.max(row.clientWidth * 0.8, 280), behavior: 'smooth' });
-    return;
-  }
   if (d.act && d.act.startsWith('jump:')) {
     const el = document.getElementById(d.act.slice(5));
-    // short sections (settings) land in the middle of the screen; tall ones start just under the sticky nav
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: el.offsetHeight < window.innerHeight - 140 ? 'center' : 'start' });
+    // course sections line up just under the sticky top bar (scroll-margin-top); the overview goes to the very top
+    if (el?.id === 'overview') window.scrollTo({ top: 0, behavior: 'smooth' });
+    else if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     return;
   }
   switch (d.act) {
