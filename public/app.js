@@ -58,6 +58,7 @@ const ICONS = {
   list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
   settings: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
   spark: '<path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V17h6v-.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2z"/>',
+  sidebar: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>',
   file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>',
 };
 const icon = (name, size) =>
@@ -360,9 +361,10 @@ function renderHome() {
       const x = statFor(d.qs);
       return `<button class="side-item sub" data-act="jump:d-${sec}-${d.cd}"><span>${esc(d.name)}</span>${x.done ? `<small>${Math.round((x.done / x.total) * 100)}%</small>` : ''}</button>`;
     }).join('') : ''}`;
-  app.innerHTML = `<div class="shell">
+  app.innerHTML = `<div class="shell ${st.sideHidden ? 'side-closed' : ''}">
     <aside class="side">
-      <div class="side-ws"><span class="brand-mark" aria-hidden="true">V</span><span class="brand-name">Vault</span></div>
+      <div class="side-ws"><span class="brand-mark" aria-hidden="true">V</span><span class="brand-name">Vault</span>
+        <button class="icon-btn side-close" data-act="side" title="Close sidebar" aria-label="Close sidebar">${icon('sidebar', 16)}</button></div>
       <div class="side-group" role="tablist" aria-label="Exam">
         <div class="side-label">Exams</div>
         ${Object.entries(EXAMS).map(([id, n]) => `<button role="tab" aria-selected="${st.exam === id}" class="side-item ${st.exam === id ? 'on' : ''}" data-exam="${id}">${icon('file', 16)}<span>${n}</span></button>`).join('')}
@@ -377,6 +379,7 @@ function renderHome() {
         <button class="side-item" data-act="theme">${icon(themeIcon(), 16)}<span>${themeIcon() === 'sun' ? 'Light mode' : 'Dark mode'}</span></button>
       </div>
     </aside>
+    <button class="icon-btn side-open" data-act="side" title="Open sidebar" aria-label="Open sidebar">${icon('sidebar', 16)}</button>
     <main class="doc">${b ? homeBody() : S.bankErr ? homeError() : homeSkeleton()}</main>
   </div>`;
   window.scrollTo(0, scrollY);
@@ -1408,7 +1411,14 @@ function toggleTheme() {
   document.documentElement.dataset.theme = t;
   store.settings.theme = t;
   save();
+  if (S.view === 'home') return renderHome();
   $$('[data-act="theme"]').forEach((b) => (b.innerHTML = icon(themeIcon())));
+}
+
+function toggleSide() {
+  store.settings.sideHidden = !store.settings.sideHidden;
+  save();
+  $('.shell')?.classList.toggle('side-closed', store.settings.sideHidden);
 }
 
 /* ================= events ================= */
@@ -1447,6 +1457,7 @@ app.addEventListener('click', (e) => {
   }
   switch (d.act) {
     case 'theme': return toggleTheme();
+    case 'side': return toggleSide();
     case 'reload': return loadBank(store.settings.exam);
     case 'continue': location.hash = '#/practice'; return;
     case 'home': location.hash = '#/'; return;

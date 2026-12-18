@@ -832,3 +832,14 @@ details.ex-steps > summary:hover .chev { color: var(--text); }
 
 /* interface bits that sit inside question text stay in the interface font */
 .rich .yours-tag, .ex-letter, .ex-count, .ex-label { font-family: var(--font); }
+
+/* closing the sidebar: the document takes the full width; a small button in the corner brings it back */
+.side-close { width: 28px; height: 28px; margin-left: auto; }
+.side-open { display: none; position: fixed; top: 14px; left: 14px; z-index: 25; background: var(--bg); }
+.shell.side-closed { grid-template-columns: minmax(0, 1fr); }
+.shell.side-closed .side { display: none; }
+.shell.side-closed .side-open { display: grid; }
+@media (max-width: 820px) {
+  .side-close, .side-open { display: none !important; }
+  .shell.side-closed .side { display: flex; }
+}
