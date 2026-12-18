@@ -834,7 +834,7 @@ details.ex-steps > summary:hover .chev { color: var(--text); }
 .rich .yours-tag, .ex-letter, .ex-count, .ex-label { font-family: var(--font); }
 
 /* closing the sidebar: the document takes the full width; a small button in the corner brings it back */
-.side-close { width: 28px; height: 28px; margin: 0 -5px 0 auto; }
+.side-close { width: 28px; height: 28px; margin: 0 -11px 0 auto; }
 .side-open { display: none; position: fixed; top: 14px; left: 14px; z-index: 25; background: var(--bg); }
 .shell.side-closed { grid-template-columns: minmax(0, 1fr); }
 .shell.side-closed .side { display: none; }
